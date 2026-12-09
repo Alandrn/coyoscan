@@ -37,6 +37,7 @@ from core.simulator import SCENARIOS
 from core.storage import History, app_data_dir
 from core.transport import SerialTransport, SimTransport, TcpTransport, TransportError, list_serial_ports
 from ui import theme
+from ui.networker import NetWorker
 from ui.tab_dashboard import DashboardTab
 from ui.tab_guided import GuidedTab
 from ui.tab_history import HistoryTab
@@ -106,6 +107,7 @@ class MainWindow(QMainWindow):
         self.worker.progress.connect(self.set_status)
         self.worker.log.connect(self._append_log)
         self.worker.connection_lost.connect(self._on_connection_lost)
+        self.net = NetWorker()       # consultas a internet (NHTSA), fuera del hilo del ELM327
 
         self._build_layout()
         self._build_tabs()
@@ -562,10 +564,10 @@ class MainWindow(QMainWindow):
             guided.set_vehicle(vid)
         if getattr(self, "modules_tab", None) and vid.vin:
             self.modules_tab.set_preset(pkg.modules_preset)
-        if vid.vin:
-            self.session["vehicle"] = {"make": vid.make, "model": vid.model, "year": vid.year, "package": vid.package}
-            text = f"{vid.label}  ·  {vid.vin}" if vid.make else f"VIN  {vid.vin}"
-            self._set_chip(self.lbl_vehicle, text, None, "Vehículo identificado por el VIN")
+        if vid.vin or vid.make:
+            self.session["vehicle"] = vid.to_session()
+            text = f"{vid.label}  ·  {vid.vin}" if vid.make and vid.vin else (vid.label if vid.make else f"VIN  {vid.vin}")
+            self._set_chip(self.lbl_vehicle, text, None, "Vehículo identificado")
 
     def persist_if_connected(self):
         """Guarda en el historial los resultados de pruebas si hay una sesión activa."""

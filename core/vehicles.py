@@ -194,11 +194,77 @@ class VehicleId:
     year: int = None
     package: str = "generic"
     ev: bool = False
+    # Datos del motor (NHTSA o captura manual); None/"" si no se conocen
+    displacement_l: float | None = None
+    cylinders: int | None = None
+    engine: str = ""
+    fuel: str = ""
+    trim: str = ""
+    body: str = ""
+    source: str = "offline"            # offline (tabla WMI) | nhtsa | manual
+    check_ok: bool | None = None       # dígito verificador; None si no aplica
 
     @property
     def label(self):
         parts = [p for p in (self.make, self.model, str(self.year) if self.year else "") if p]
         return " ".join(parts) or "Vehículo no identificado"
+
+    @property
+    def engine_text(self):
+        """'1.6 L · 4 cil. · Gasolina · HR16DE' con lo que se sepa."""
+        parts = []
+        if self.displacement_l:
+            parts.append(f"{self.displacement_l:.1f} L")
+        if self.cylinders:
+            parts.append(f"{self.cylinders} cil.")
+        if self.fuel:
+            parts.append(self.fuel)
+        if self.engine:
+            parts.append(self.engine)
+        return " · ".join(parts)
+
+    def to_session(self) -> dict:
+        """Datos que se guardan en la sesión (y que puede usar la IA: sin VIN)."""
+        return {
+            "make": self.make, "model": self.model, "year": self.year, "package": self.package,
+            "displacement_l": self.displacement_l, "cylinders": self.cylinders, "engine": self.engine,
+            "fuel": self.fuel, "trim": self.trim, "source": self.source,
+        }
+
+
+# Campos que se pueden corregir a mano (y que vienen de la NHTSA)
+EDITABLE_FIELDS = ("make", "model", "year", "displacement_l", "cylinders", "engine", "fuel", "trim")
+
+
+def merge_vehicle(base: VehicleId, decoded: dict | None = None, manual: dict | None = None) -> VehicleId:
+    """Combina el respaldo offline (base) con la NHTSA (decoded) y la captura manual (manual, gana siempre).
+
+    Si la marca cambia y el paquete era genérico, se elige el paquete por la marca. Leaf conserva su paquete.
+    """
+    vid = VehicleId(**{k: getattr(base, k) for k in base.__dataclass_fields__})
+    if decoded and decoded.get("ok"):
+        for k in EDITABLE_FIELDS:
+            v = decoded.get(k)
+            if v not in (None, ""):
+                # El modelo offline del Leaf/Attitude es más útil para elegir funciones: solo se completa si falta
+                if k == "model" and vid.model and vid.package == "leaf":
+                    continue
+                setattr(vid, k, v)
+        vid.body = decoded.get("body") or vid.body
+        vid.source = "nhtsa"
+        if decoded.get("fuel") == "Eléctrico":
+            vid.ev = True
+    if manual:
+        for k in EDITABLE_FIELDS:
+            v = manual.get(k)
+            if v not in (None, ""):
+                setattr(vid, k, v)
+        vid.source = "manual"
+        if manual.get("make") and vid.package != "leaf":
+            vid.package = package_for_make(manual["make"])
+    if vid.package == "generic" and vid.make:
+        vid.package = package_for_make(vid.make)
+    return vid
 
 
 def valid_vin(vin: str) -> bool:
@@ -286,6 +352,7 @@ def identify(vin: str, today: date | None = None) -> VehicleId:
     vid = VehicleId(vin=vin)
     if not valid_vin(vin):
         return vid
+    vid.check_ok = check_digit_ok(vin)
     make, pkg = _WMI.get(vin[:3], ("", "generic"))
     vid.make, vid.package = make, pkg
     vid.year = model_year(vin, today)

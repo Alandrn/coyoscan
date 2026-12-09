@@ -3,24 +3,42 @@ Funciones del vehículo: identifica marca/modelo/año por el VIN, muestra las fu
 paquete de esa marca y, para el Nissan Leaf, la salud de la batería de alto voltaje.
 """
 
+import html
+
 import pyqtgraph as pg
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QComboBox,
+    QDialog,
+    QDialogButtonBox,
+    QDoubleSpinBox,
+    QFormLayout,
     QFrame,
     QGridLayout,
     QHBoxLayout,
     QLabel,
+    QLineEdit,
     QMessageBox,
     QPushButton,
+    QSpinBox,
     QSplitter,
     QStackedWidget,
+    QTextBrowser,
     QVBoxLayout,
     QWidget,
 )
 
+from core import nhtsa
 from core.leaf import LeafBattery
-from core.vehicles import MANUAL_CHOICES, PACKAGES, VehicleId, identify
+from core.vehicles import (
+    MANUAL_CHOICES,
+    PACKAGES,
+    VehicleId,
+    check_digit_ok,
+    identify,
+    merge_vehicle,
+    valid_vin,
+)
 from ui import theme
 from ui.common import FindingList, StatCard, hint_label
 
@@ -185,12 +203,127 @@ class LeafPanel(QWidget):
         self.plot.setXRange(0, len(cells) + 1)
 
 
+class VehicleEditDialog(QDialog):
+    """Captura o corrección manual del vehículo (autos que no reportan VIN o datos que la NHTSA no trae)."""
+
+    def __init__(self, parent, vid: VehicleId, allow_vin: bool):
+        super().__init__(parent)
+        self.setWindowTitle("Datos del vehículo")
+        self.setMinimumWidth(420)
+        lay = QVBoxLayout(self)
+        lay.addWidget(hint_label(
+            "Corrige o completa lo que falte. Lo que captures aquí tiene prioridad sobre la NHTSA y se guarda para este "
+            "VIN. La cilindrada se usa para revisar el sensor MAF."
+        ))
+        form = QFormLayout()
+        self.ed_vin = QLineEdit(vid.vin)
+        self.ed_vin.setMaxLength(17)
+        self.ed_vin.setPlaceholderText("17 caracteres (opcional si el auto no lo reporta)")
+        self.ed_vin.setEnabled(allow_vin)
+        self.lbl_vin = QLabel("")
+        self.ed_vin.textChanged.connect(self._check_vin)
+        self.ed_make = QLineEdit(vid.make)
+        self.ed_model = QLineEdit(vid.model)
+        self.sp_year = QSpinBox()
+        self.sp_year.setRange(0, 2100)
+        self.sp_year.setSpecialValueText("—")
+        self.sp_year.setValue(vid.year or 0)
+        self.sp_disp = QDoubleSpinBox()
+        self.sp_disp.setRange(0, 10)
+        self.sp_disp.setDecimals(1)
+        self.sp_disp.setSingleStep(0.1)
+        self.sp_disp.setSuffix(" L")
+        self.sp_disp.setSpecialValueText("—")
+        self.sp_disp.setValue(vid.displacement_l or 0)
+        self.sp_cyl = QSpinBox()
+        self.sp_cyl.setRange(0, 16)
+        self.sp_cyl.setSpecialValueText("—")
+        self.sp_cyl.setValue(vid.cylinders or 0)
+        self.cmb_fuel = QComboBox()
+        self.cmb_fuel.setEditable(True)
+        self.cmb_fuel.addItems(["", "Gasolina", "Diésel", "Eléctrico", "Híbrido", "Flex (gasolina/etanol)", "Gas LP"])
+        self.cmb_fuel.setCurrentText(vid.fuel)
+        self.ed_engine = QLineEdit(vid.engine)
+        self.ed_engine.setPlaceholderText("Ej. HR16DE, 1.6 MPI")
+        form.addRow("VIN", self.ed_vin)
+        form.addRow("", self.lbl_vin)
+        form.addRow("Marca", self.ed_make)
+        form.addRow("Modelo", self.ed_model)
+        form.addRow("Año", self.sp_year)
+        form.addRow("Cilindrada", self.sp_disp)
+        form.addRow("Cilindros", self.sp_cyl)
+        form.addRow("Combustible", self.cmb_fuel)
+        form.addRow("Motor", self.ed_engine)
+        lay.addLayout(form)
+        bb = QDialogButtonBox(QDialogButtonBox.Save | QDialogButtonBox.Cancel)
+        bb.accepted.connect(self._accept)
+        bb.rejected.connect(self.reject)
+        lay.addWidget(bb)
+        self._check_vin()
+
+    def _check_vin(self):
+        vin = self.ed_vin.text().strip().upper()
+        if not vin:
+            self.lbl_vin.setText("")
+        elif not valid_vin(vin):
+            self.lbl_vin.setText("VIN incompleto o con letras no permitidas (I, O, Q).")
+            self.lbl_vin.setStyleSheet(f"color: {theme.WARNING};")
+        elif check_digit_ok(vin):
+            self.lbl_vin.setText("Dígito verificador correcto.")
+            self.lbl_vin.setStyleSheet(f"color: {theme.SUCCESS};")
+        else:
+            self.lbl_vin.setText("El dígito verificador (posición 9) no coincide: revisa que esté bien escrito.")
+            self.lbl_vin.setStyleSheet(f"color: {theme.WARNING};")
+
+    def _accept(self):
+        vin = self.ed_vin.text().strip().upper()
+        if vin and not valid_vin(vin):
+            QMessageBox.warning(self, "VIN", "El VIN debe tener 17 caracteres, sin las letras I, O ni Q. Déjalo vacío si "
+                                "el auto no lo tiene.")
+            return
+        self.accept()
+
+    def values(self):
+        return {
+            "vin": self.ed_vin.text().strip().upper(),
+            "make": self.ed_make.text().strip(),
+            "model": self.ed_model.text().strip(),
+            "year": self.sp_year.value() or None,
+            "displacement_l": round(self.sp_disp.value(), 1) or None,
+            "cylinders": self.sp_cyl.value() or None,
+            "fuel": self.cmb_fuel.currentText().strip(),
+            "engine": self.ed_engine.text().strip(),
+        }
+
+
+def recalls_html(items, vid) -> str:
+    esc = html.escape
+    if not items:
+        return (f"<p>La NHTSA no tiene recalls registrados para <b>{esc(vid.label)}</b>.</p>"
+                "<p style='color:gray'>La base de la NHTSA cubre vehículos vendidos en EE. UU.; para modelos solo de "
+                "México consulta también con la agencia de la marca o en PROFECO (alertas de seguridad).</p>")
+    parts = [(f"<p><b>{len(items)}</b> recall(s) para <b>{esc(vid.label)}</b>. Texto original de la NHTSA (inglés). "
+             "Una agencia de la marca puede decirte con el VIN si el tuyo ya fue reparado.</p>")]
+    for r in items:
+        parts.append(
+            f"<h3>{esc(r['component'] or 'Componente')} <span style='color:gray'>· {esc(r['campaign'])} · "
+            f"{esc(r['date'])}</span></h3>"
+            f"<p><b>Resumen:</b> {esc(r['summary'])}</p>"
+            f"<p><b>Consecuencia:</b> {esc(r['consequence'])}</p>"
+            f"<p><b>Remedio:</b> {esc(r['remedy'])}</p>"
+        )
+    return "".join(parts)
+
+
 class VehicleTab(QWidget):
     def __init__(self, app):
         super().__init__()
         self.app = app
-        self.auto_vid = VehicleId()
-        self.vid = VehicleId()
+        self.auto_vid = VehicleId()     # respaldo offline (WMI + año)
+        self.base_vid = VehicleId()     # offline + NHTSA + captura manual
+        self.vid = VehicleId()          # lo anterior + paquete elegido a mano en la lista
+        self.manual_novin = None        # captura manual de un auto sin VIN (solo en memoria)
+        self._net_busy = False
         lay = QHBoxLayout(self)
 
         # ---- columna izquierda: vehículo + funciones
@@ -208,8 +341,17 @@ class VehicleTab(QWidget):
         self.lbl_name.setStyleSheet("font-size: 15pt; font-weight: 700;")
         self.lbl_name.setWordWrap(True)
         cl.addWidget(self.lbl_name)
+        self.lbl_engine = QLabel("")
+        self.lbl_engine.setWordWrap(True)
+        self.lbl_engine.setStyleSheet(f"color: {theme.TEXT};")
+        cl.addWidget(self.lbl_engine)
         self.lbl_sub = hint_label("Haz un Escaneo completo para leer el VIN, o elige el vehículo a mano.")
         cl.addWidget(self.lbl_sub)
+        self.lbl_warn = QLabel("")
+        self.lbl_warn.setWordWrap(True)
+        self.lbl_warn.setStyleSheet(f"color: {theme.WARNING};")
+        self.lbl_warn.hide()
+        cl.addWidget(self.lbl_warn)
         cl.addSpacing(6)
         self.cmb = QComboBox()
         self.cmb.addItem("Automático (por VIN)", None)
@@ -217,10 +359,28 @@ class VehicleTab(QWidget):
             self.cmb.addItem(label, key)
         self.cmb.currentIndexChanged.connect(self._apply)
         cl.addWidget(self.cmb)
-        self.btn_modules = QPushButton("Buscar módulos de esta marca")
+        row = QHBoxLayout()
+        row.setSpacing(6)
+        self.btn_edit = QPushButton("Capturar / corregir")
+        self.btn_edit.setToolTip("Escribe el VIN (autos que no lo reportan) o corrige marca, modelo, año y motor")
+        self.btn_edit.clicked.connect(self.edit_vehicle)
+        self.btn_nhtsa = QPushButton("Consultar NHTSA")
+        self.btn_nhtsa.setToolTip("Decodifica el VIN con la base gratuita de la NHTSA (requiere internet)")
+        self.btn_nhtsa.clicked.connect(lambda: self.query_nhtsa(silent=False))
+        row.addWidget(self.btn_edit)
+        row.addWidget(self.btn_nhtsa)
+        cl.addLayout(row)
+        row2 = QHBoxLayout()
+        row2.setSpacing(6)
+        self.btn_recalls = QPushButton("Buscar recalls")
+        self.btn_recalls.setToolTip("Llamados a revisión de seguridad registrados en la NHTSA para este modelo")
+        self.btn_recalls.clicked.connect(self.search_recalls)
+        self.btn_modules = QPushButton("Módulos de esta marca")
         self.btn_modules.setToolTip("Abre 'Módulos' con la lista de direcciones de esta marca")
         self.btn_modules.clicked.connect(self.go_modules)
-        cl.addWidget(self.btn_modules)
+        row2.addWidget(self.btn_recalls)
+        row2.addWidget(self.btn_modules)
+        cl.addLayout(row2)
         left.addWidget(card)
 
         cap2 = QLabel("FUNCIONES PARA ESTE VEHÍCULO")
@@ -234,7 +394,7 @@ class VehicleTab(QWidget):
         left.addStretch(1)
         lw = QWidget()
         lw.setLayout(left)
-        lw.setFixedWidth(330)
+        lw.setFixedWidth(340)
         left.setContentsMargins(0, 0, 0, 0)
         lay.addWidget(lw)
 
@@ -256,32 +416,157 @@ class VehicleTab(QWidget):
 
     # ------------------------------------------------------------------ identificación
     def set_vin(self, vin):
+        """Identifica por VIN: offline al instante, luego caché/NHTSA en segundo plano."""
         self.auto_vid = identify(vin)
+        self._rebuild_base()
         self._apply()
+        vin = self.auto_vid.vin
+        if valid_vin(vin) and self.app.history.get_vehicle_data(vin, "nhtsa") is None:
+            self.query_nhtsa(silent=True)
         return self.vid
 
-    def _apply(self):
-        manual = self.cmb.currentData()
-        if manual:
-            vid = VehicleId(vin=self.auto_vid.vin, make=self.auto_vid.make, model=self.auto_vid.model,
-                            year=self.auto_vid.year, package=manual, ev=manual == "leaf")
+    def _rebuild_base(self):
+        vin = self.auto_vid.vin
+        if vin:
+            decoded = self.app.history.get_vehicle_data(vin, "nhtsa")
+            manual = self.app.history.get_vehicle_data(vin, "manual")
         else:
-            vid = self.auto_vid
+            decoded, manual = None, self.manual_novin
+        self.base_vid = merge_vehicle(self.auto_vid, decoded, manual)
+
+    def query_nhtsa(self, silent=True):
+        vin = self.auto_vid.vin
+        if not valid_vin(vin):
+            if not silent:
+                QMessageBox.information(self, "NHTSA", "Primero se necesita un VIN válido de 17 caracteres.")
+            return
+        if self._net_busy:
+            return
+        self._net_busy = True
+        self.btn_nhtsa.setEnabled(False)
+        self.btn_nhtsa.setText("Consultando…")
+
+        def done(decoded):
+            self._net_done()
+            if decoded.get("ok"):
+                self.app.history.set_vehicle_data(vin, "nhtsa", decoded)
+                self._rebuild_base()
+                self._apply()
+                self.app.set_status(f"Vehículo identificado por la NHTSA: {self.base_vid.label}")
+            else:
+                msg = ("La NHTSA no reconoció este VIN (común en modelos que solo se venden en México). "
+                       "Se usan los datos del VIN sin internet; puedes completarlos con 'Capturar / corregir'.")
+                self.app.set_status("La NHTSA no reconoció el VIN; se usan los datos sin internet.")
+                if not silent:
+                    QMessageBox.information(self, "NHTSA", msg)
+
+        def err(msg):
+            self._net_done()
+            self.app.set_status(f"NHTSA: {msg} Se usan los datos del VIN sin internet.")
+            if not silent:
+                QMessageBox.warning(self, "NHTSA", f"{msg}\n\nSe siguen usando los datos que se obtienen del VIN sin internet.")
+
+        self.app.net.submit(nhtsa.decode_vin, vin, self.auto_vid.year, on_done=done, on_error=err)
+
+    def _net_done(self):
+        self._net_busy = False
+        self.btn_nhtsa.setEnabled(True)
+        self.btn_nhtsa.setText("Consultar NHTSA")
+
+    def search_recalls(self):
+        vid = self.base_vid
+        if not (vid.make and vid.model and vid.year):
+            QMessageBox.information(self, "Recalls", "Para buscar recalls se necesitan marca, modelo y año. Consulta la "
+                                    "NHTSA o captúralos con 'Capturar / corregir'.")
+            return
+        self.btn_recalls.setEnabled(False)
+        self.btn_recalls.setText("Buscando…")
+
+        def restore():
+            self.btn_recalls.setEnabled(True)
+            self.btn_recalls.setText("Buscar recalls")
+
+        def done(items):
+            restore()
+            dlg = QDialog(self)
+            dlg.setWindowTitle(f"Recalls — {vid.label}")
+            dlg.resize(720, 560)
+            dl = QVBoxLayout(dlg)
+            view = QTextBrowser()
+            view.setOpenExternalLinks(True)
+            view.setHtml(recalls_html(items, vid))
+            dl.addWidget(view)
+            bb = QDialogButtonBox(QDialogButtonBox.Close)
+            bb.rejected.connect(dlg.reject)
+            dl.addWidget(bb)
+            dlg.exec()
+
+        def err(msg):
+            restore()
+            QMessageBox.warning(self, "Recalls", msg)
+
+        self.app.net.submit(nhtsa.recalls, vid.make, vid.model, vid.year, on_done=done, on_error=err)
+
+    def edit_vehicle(self):
+        vin = self.auto_vid.vin
+        has_read_vin = valid_vin(self.app.session.get("vin") or "")
+        dlg = VehicleEditDialog(self, self.base_vid, allow_vin=not has_read_vin)
+        if dlg.exec() != QDialog.Accepted:
+            return
+        vals = dlg.values()
+        new_vin = vals.pop("vin")
+        if new_vin and new_vin != vin:
+            # VIN escrito a mano (el auto no lo reportó): se usa para el historial de esta sesión
+            self.app.session["vin"] = new_vin
+            self.auto_vid = identify(new_vin)
+            vin = new_vin
+        manual = {k: v for k, v in vals.items() if v not in (None, "")}
+        if vin:
+            if manual:
+                self.app.history.set_vehicle_data(vin, "manual", manual)
+            else:
+                self.app.history.delete_vehicle_data(vin, "manual")
+        else:
+            self.manual_novin = manual or None
+        self._rebuild_base()
+        self._apply()
+        if new_vin and self.app.history.get_vehicle_data(new_vin, "nhtsa") is None:
+            self.query_nhtsa(silent=True)
+
+    def _apply(self):
+        manual_pkg = self.cmb.currentData()
+        vid = VehicleId(**{k: getattr(self.base_vid, k) for k in self.base_vid.__dataclass_fields__})
+        if manual_pkg:
+            vid.package, vid.ev = manual_pkg, manual_pkg == "leaf" or vid.ev
         self.vid = vid
         pkg = PACKAGES.get(vid.package, PACKAGES["generic"])
         if vid.make:
             self.lbl_name.setText(vid.label)
-        elif manual:
+        elif manual_pkg:
             self.lbl_name.setText(self.cmb.currentText())
         else:
             self.lbl_name.setText("No identificado")
+        self.lbl_engine.setText(vid.engine_text)
+        self.lbl_engine.setVisible(bool(vid.engine_text))
         sub = []
         if vid.vin:
             sub.append(f"VIN {vid.vin}")
-        sub.append(f"Paquete: {pkg.title}" + (" (elegido a mano)" if manual else ""))
-        if not vid.vin and not manual:
-            sub = ["Haz un Escaneo completo para leer el VIN, o elige el vehículo a mano."]
+        source = {"nhtsa": "NHTSA", "manual": "captura manual", "offline": "VIN sin internet"}.get(vid.source, vid.source)
+        if vid.make:
+            sub.append(f"Datos: {source}")
+        sub.append(f"Paquete: {pkg.title}" + (" (elegido a mano)" if manual_pkg else ""))
+        if not vid.vin and not manual_pkg and not vid.make:
+            sub = ["Haz un Escaneo completo para leer el VIN, elige el vehículo a mano o usa 'Capturar / corregir'."]
         self.lbl_sub.setText("\n".join(sub))
+        if vid.vin and vid.check_ok is False:
+            strict = vid.vin[0] in "12345"
+            self.lbl_warn.setText(
+                "El dígito verificador del VIN no coincide: puede estar mal leído o mal escrito."
+                + ("" if strict else " (En autos fabricados fuera de Norteamérica algunas marcas no lo usan.)")
+            )
+            self.lbl_warn.show()
+        else:
+            self.lbl_warn.hide()
         while self.features_box.count():
             it = self.features_box.takeAt(0)
             if it.widget():
@@ -295,13 +580,15 @@ class VehicleTab(QWidget):
             self.lbl_empty.setText(
                 "Las funciones especiales para esta marca (pruebas de actuadores, reaprendizajes, servicios) llegan en las "
                 "próximas entregas.\nMientras tanto, todo el diagnóstico OBD-II y el escaneo de módulos funcionan normal."
-                if vid.package != "generic" or manual else
-                ("No se reconoció la marca por el VIN. Elige el vehículo a mano en la lista de la izquierda."
+                if vid.package != "generic" or manual_pkg else
+                ("No se reconoció la marca por el VIN. Consulta la NHTSA, captura los datos o elige el vehículo en la lista."
                  if vid.vin else
-                 "Identifica el vehículo con un Escaneo completo o elígelo a mano en la lista de la izquierda.")
+                 "Identifica el vehículo con un Escaneo completo, captúralo a mano o elígelo en la lista de la izquierda.")
             )
             self.panels.setCurrentIndex(0)
         self.btn_modules.setEnabled(bool(pkg.modules_preset))
+        self.btn_nhtsa.setEnabled(valid_vin(vid.vin) and not self._net_busy)
+        self.btn_recalls.setEnabled(bool(vid.make and vid.model and vid.year))
         self.app.on_vehicle_changed(vid, pkg)
 
     def go_modules(self):

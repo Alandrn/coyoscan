@@ -18,6 +18,15 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y
 - Pantalla de inicio (splash) con el logo, y logo en el encabezado del reporte PDF. Sin el archivo del logo
   la app y el reporte funcionan igual.
 - `main.py --sim <escenario>` para abrir directo un escenario del simulador.
+- **Identificación por VIN con la NHTSA** (API gratuita vPIC): marca, modelo, año, cilindrada, cilindros, motor y
+  combustible en español. Se consulta sola en segundo plano (hilo de red propio, separado del ELM327) y se
+  guarda en caché; sin internet o si la NHTSA no conoce el VIN, se usan los datos offline (WMI + año).
+- Aviso cuando el dígito verificador del VIN no coincide.
+- "Capturar / corregir": escribir el VIN de autos que no lo reportan y corregir marca, modelo, año, cilindrada,
+  cilindros, combustible y motor. Lo capturado tiene prioridad y se guarda por VIN.
+- "Buscar recalls": llamados a revisión de la NHTSA para el modelo.
+- Si la NHTSA identifica la marca, se elige sola la lista de módulos de esa marca.
+- Base de datos v2: tablas `vehicle_data` (caché, correcciones, progreso) y `repairs` (historial de reparaciones).
 
 ### Cambiado
 - **Carpeta de datos `%APPDATA%\CoyoScan`.** En el primer arranque se copia `%APPDATA%\OBDScanner`

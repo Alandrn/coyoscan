@@ -78,7 +78,71 @@ class History:
                 data TEXT
             )"""
         )
+        # v2: datos por VIN en JSON. kind = 'nhtsa' (caché de la decodificación), 'manual' (correcciones del
+        # usuario), 'checkout' (progreso del diagnóstico guiado), 'fuses' (diagramas de fusibles).
+        self.conn.execute(
+            """CREATE TABLE IF NOT EXISTS vehicle_data (
+                vin TEXT,
+                kind TEXT,
+                data TEXT,
+                updated TEXT,
+                PRIMARY KEY (vin, kind)
+            )"""
+        )
+        # v2: historial de reparaciones (cada vez que un paso del checkout soluciona o no una falla)
+        self.conn.execute(
+            """CREATE TABLE IF NOT EXISTS repairs (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                vin TEXT,
+                created TEXT,
+                fault TEXT,
+                step TEXT,
+                result TEXT,
+                notes TEXT
+            )"""
+        )
+        self.conn.execute("PRAGMA user_version = 2")
         self.conn.commit()
+
+    # ------------------------------------------------------------------ datos por VIN (v2)
+    def get_vehicle_data(self, vin, kind):
+        """Diccionario guardado para (vin, kind), o None."""
+        cur = self.conn.execute("SELECT data FROM vehicle_data WHERE vin=? AND kind=?", (vin or "SIN-VIN", kind))
+        row = cur.fetchone()
+        if not row:
+            return None
+        try:
+            return json.loads(row[0])
+        except ValueError:
+            log.warning("Dato corrupto en vehicle_data (%s, %s): se ignora", vin, kind)
+            return None
+
+    def set_vehicle_data(self, vin, kind, data):
+        now = datetime.now().isoformat(timespec="seconds")
+        self.conn.execute(
+            "INSERT OR REPLACE INTO vehicle_data (vin, kind, data, updated) VALUES (?,?,?,?)",
+            (vin or "SIN-VIN", kind, json.dumps(data, ensure_ascii=False, default=str), now),
+        )
+        self.conn.commit()
+
+    def delete_vehicle_data(self, vin, kind):
+        self.conn.execute("DELETE FROM vehicle_data WHERE vin=? AND kind=?", (vin or "SIN-VIN", kind))
+        self.conn.commit()
+
+    def add_repair(self, vin, fault, step, result, notes=""):
+        now = datetime.now().isoformat(timespec="seconds")
+        self.conn.execute(
+            "INSERT INTO repairs (vin, created, fault, step, result, notes) VALUES (?,?,?,?,?,?)",
+            (vin or "SIN-VIN", now, fault, step, result, notes),
+        )
+        self.conn.commit()
+
+    def repairs(self, vin):
+        """[(created, fault, step, result, notes)] del más reciente al más antiguo."""
+        cur = self.conn.execute(
+            "SELECT created, fault, step, result, notes FROM repairs WHERE vin=? ORDER BY id DESC", (vin or "SIN-VIN",)
+        )
+        return cur.fetchall()
 
     def upsert_vehicle(self, vin, protocol):
         now = datetime.now().isoformat(timespec="seconds")
