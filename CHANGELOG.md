@@ -9,6 +9,8 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y
 
 ## [Sin publicar]
 
+## [2.0.0] - 2026-12-09
+
 ### Agregado
 - Simulador con escenarios de falla elegibles desde la lista de puertos ("Simulador: …"): mezcla pobre por fuga
   de vacío, falla de encendido en un cilindro, termostato abierto, batería/alternador débil con códigos U,
@@ -96,6 +98,7 @@ Primera versión en GitHub.
 - Asistente de diagnóstico con IA (Claude), con clave por usuario cifrada con DPAPI.
 - Ejecutable para Windows con PyInstaller.
 
-[Sin publicar]: https://github.com/Alandrn/coyoscan/compare/v1.0.1...HEAD
+[Sin publicar]: https://github.com/Alandrn/coyoscan/compare/v2.0.0...HEAD
+[2.0.0]: https://github.com/Alandrn/coyoscan/compare/v1.0.1...v2.0.0
 [1.0.1]: https://github.com/Alandrn/coyoscan/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/Alandrn/coyoscan/releases/tag/v1.0.0

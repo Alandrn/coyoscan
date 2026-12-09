@@ -11,7 +11,7 @@ ir directo a la tarea que se pida** (normalmente, problemas encontrados al proba
 
 ```bat
 .venv\Scripts\python main.py --sim [escenario]     :: app con vehículo simulado (escenarios: core/simulator.py)
-.venv\Scripts\python -m unittest discover -s tests :: pruebas (núcleo, escenarios, identidad, entrega 1, IA, v2)
+.venv\Scripts\python -m unittest discover -s tests :: pruebas (núcleo, escenarios, VIN, checkout, verificaciones, fusibles, IA)
 .venv\Scripts\python tools\capturas.py <carpeta>   :: PNG de cada página con el simulador (historial temporal)
 build_exe.bat                                       :: genera dist\CoyoScan\CoyoScan.exe (PyInstaller)
 .venv\Scripts\python -m ruff check .               :: análisis estático (requirements-dev.txt), debe dar 0
@@ -37,6 +37,19 @@ build_exe.bat                                       :: genera dist\CoyoScan\Coyo
   Entrega 1: `vehicles.py` (VIN → marca/modelo/año + `PACKAGES` de funciones por marca), `insights.py` (explicación
   de DTC y reglas del diagnóstico guiado), `battery_test.py` (ATRV: reposo/arranque/ralentí/consumo), `leaf.py`
   (batería HV del Leaf 2011-2017: LBC 79B/7BB, servicio 0x21 grupos 01/02/04; el simulador lo emula).
+- **v2 (2.0.0)**: `nhtsa.py` (vPIC DecodeVinValues + recalls con urllib, 10 s, solo https; `parse_*` probables sin
+  red) → `vehicles.merge_vehicle` (offline + NHTSA + captura manual, la manual gana). `guides.py` (31 guías, pasos
+  SIEMPRE Fácil→Intermedio→Difícil, `guide_for_code`, `PRIORITY`/`DEPENDS`), `checkout.py` (reúne fallas OBD
+  03/07/0A + módulos + sin código; estado por falla: pasos bloqueados, solucionada, reabrir, sin resolver; `summary()`
+  para PDF/IA), `checks.py` (verificaciones por fases que corren en el hilo del ELM; `analyze_*` puras y probadas),
+  `fuses.py` (copias de fotos/PDF por vehículo en `%APPDATA%\CoyoScan\fusibles`).
+- SQLite v2 (`PRAGMA user_version = 2`): `vehicle_data(vin, kind, data)` con kinds `nhtsa`, `manual`, `checkout`,
+  `fuses` (autos sin VIN: clave `SIN-VIN-MARCA-MODELO-AÑO` para fusibles) y `repairs` (historial de reparaciones).
+- Hilos: ELM327 solo en `ui/worker.py`; internet (NHTSA) en `ui/networker.py` (un hilo por consulta, resultado por
+  señal Qt); IA en su propio hilo (`ui/tab_ai.py`).
+- UI v2: `ui/tab_checkout.py` (2.ª sección de Diagnóstico guiado: "Reparación paso a paso"; índices de `seg`:
+  0 análisis, 1 checkout, 2 motor, 3 batería, 4 IA), `ui/check_runner.py` (ventana de verificación; con el simulador
+  cambia `sim.engine_on` según la fase), `ui/fuses_dialog.py` (visor con zoom, PDF con QtPdf).
 - `ELM327.connect`: si en CAN 11/500 hay "NO DATA" (bus vivo) pero nadie responde 0100, conecta igual con
   `obd_generic=False` (para eléctricos sin OBD genérico).
 - `ui/worker.py` — hilo único que habla con el ELM327. La UI envía trabajos con `worker.submit(fn, on_done=…)`.
