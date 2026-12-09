@@ -79,3 +79,12 @@ build_exe.bat                                       :: genera dist\CoyoScan\Coyo
 - Autos del usuario/familia: Honda Fit 2010, Dodge Attitude 2017, Hyundai Kona 2021 gasolina, Nissan Leaf 2016,
   Nissan March 2014, Fiat 500 2012, VW Jetta 2012, Chevrolet Spark 2015, Blazer 1998 y Caravan 2006 (J1850).
 - Fuera de alcance: programar llaves/inmovilizador (desaconsejado al usuario).
+
+## Control de versiones
+
+- Repo: https://github.com/Alandrn/coyoscan (rama `main`, etiquetas `vMAYOR.MENOR.PARCHE`).
+- Cada cambio terminado y probado (`unittest` en verde) = un commit en español que explique qué y por qué, y `git push`.
+- Anotar cada cambio en `CHANGELOG.md` bajo **[Sin publicar]** (Agregado / Cambiado / Corregido).
+- Al cerrar una versión (cuando el usuario lo pida): mover [Sin publicar] a la nueva versión con fecha, actualizar
+  los enlaces del final, commit, `git tag -a vX.Y.Z` y `git push --tags`. Fallas → PARCHE; funciones nuevas → MENOR.
+- No subir `.venv/`, `build/`, `dist/` ni datos de `%APPDATA%` (ya están en `.gitignore`).
