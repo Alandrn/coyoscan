@@ -1,0 +1,158 @@
+"""
+Persistencia: historial de vehículos / sesiones (SQLite) y registro CSV de datos en vivo.
+"""
+
+import csv
+import json
+import os
+import sqlite3
+import time
+from datetime import datetime
+
+
+def app_data_dir():
+    base = os.environ.get("APPDATA") or os.path.join(os.path.expanduser("~"), ".local", "share")
+    path = os.path.join(base, "OBDScanner")
+    os.makedirs(path, exist_ok=True)
+    return path
+
+
+class History:
+    def __init__(self, path=None):
+        self.path = path or os.path.join(app_data_dir(), "historial.db")
+        self.conn = sqlite3.connect(self.path, check_same_thread=False)
+        self.conn.execute(
+            """CREATE TABLE IF NOT EXISTS vehicles (
+                vin TEXT PRIMARY KEY,
+                alias TEXT,
+                protocol TEXT,
+                first_seen TEXT,
+                last_seen TEXT
+            )"""
+        )
+        self.conn.execute(
+            """CREATE TABLE IF NOT EXISTS sessions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                vin TEXT,
+                created TEXT,
+                summary TEXT,
+                data TEXT
+            )"""
+        )
+        self.conn.commit()
+
+    def upsert_vehicle(self, vin, protocol):
+        now = datetime.now().isoformat(timespec="seconds")
+        vin = vin or "SIN-VIN"
+        cur = self.conn.execute("SELECT vin FROM vehicles WHERE vin=?", (vin,))
+        if cur.fetchone():
+            self.conn.execute("UPDATE vehicles SET last_seen=?, protocol=? WHERE vin=?", (now, protocol, vin))
+        else:
+            self.conn.execute(
+                "INSERT INTO vehicles (vin, alias, protocol, first_seen, last_seen) VALUES (?,?,?,?,?)",
+                (vin, "", protocol, now, now),
+            )
+        self.conn.commit()
+
+    def set_alias(self, vin, alias):
+        self.conn.execute("UPDATE vehicles SET alias=? WHERE vin=?", (alias, vin))
+        self.conn.commit()
+
+    def save_session(self, vin, summary, data: dict):
+        """Guarda una sesión nueva y devuelve su id."""
+        now = datetime.now().isoformat(timespec="seconds")
+        cur = self.conn.execute(
+            "INSERT INTO sessions (vin, created, summary, data) VALUES (?,?,?,?)",
+            (vin or "SIN-VIN", now, summary, json.dumps(data, ensure_ascii=False, default=str)),
+        )
+        self.conn.commit()
+        return cur.lastrowid
+
+    def update_session(self, session_id, summary, data: dict):
+        self.conn.execute(
+            "UPDATE sessions SET summary=?, data=? WHERE id=?",
+            (summary, json.dumps(data, ensure_ascii=False, default=str), session_id),
+        )
+        self.conn.commit()
+
+    def vehicle_stats(self):
+        """[(vin, alias, protocol, first_seen, last_seen, n_sesiones, último_resumen)] ordenado por última vez."""
+        cur = self.conn.execute(
+            """SELECT v.vin, v.alias, v.protocol, v.first_seen, v.last_seen,
+                      (SELECT COUNT(*) FROM sessions s WHERE s.vin = v.vin),
+                      (SELECT s.summary FROM sessions s WHERE s.vin = v.vin ORDER BY s.id DESC LIMIT 1)
+               FROM vehicles v ORDER BY v.last_seen DESC"""
+        )
+        return cur.fetchall()
+
+    def previous_session(self, vin, before_id):
+        """Id de la sesión anterior del mismo vehículo, o None."""
+        cur = self.conn.execute(
+            "SELECT id FROM sessions WHERE vin=? AND id<? ORDER BY id DESC LIMIT 1", (vin or "SIN-VIN", before_id)
+        )
+        row = cur.fetchone()
+        return row[0] if row else None
+
+    def session_vin(self, session_id):
+        cur = self.conn.execute("SELECT vin FROM sessions WHERE id=?", (session_id,))
+        row = cur.fetchone()
+        return row[0] if row else None
+
+    def vehicles(self):
+        cur = self.conn.execute("SELECT vin, alias, protocol, first_seen, last_seen FROM vehicles ORDER BY last_seen DESC")
+        return cur.fetchall()
+
+    def sessions(self, vin=None):
+        if vin:
+            cur = self.conn.execute("SELECT id, vin, created, summary FROM sessions WHERE vin=? ORDER BY id DESC", (vin,))
+        else:
+            cur = self.conn.execute("SELECT id, vin, created, summary FROM sessions ORDER BY id DESC")
+        return cur.fetchall()
+
+    def session_data(self, session_id):
+        cur = self.conn.execute("SELECT data FROM sessions WHERE id=?", (session_id,))
+        row = cur.fetchone()
+        return json.loads(row[0]) if row else None
+
+    def delete_session(self, session_id):
+        self.conn.execute("DELETE FROM sessions WHERE id=?", (session_id,))
+        self.conn.commit()
+
+
+class CsvLogger:
+    def __init__(self, path, pids):
+        from core.pids import get_pid
+
+        self.path = path
+        self.pids = list(pids)
+        self.fh = open(path, "w", newline="", encoding="utf-8")
+        self.writer = csv.writer(self.fh)
+        header = ["timestamp", "t_seg"]
+        for p in self.pids:
+            d = get_pid(p)
+            header.append(f"{d.name} [{d.unit}]" if d.unit else d.name)
+        self.writer.writerow(header)
+        self.t0 = time.monotonic()
+        self.rows = 0
+
+    def write(self, values: dict):
+        row = [datetime.now().isoformat(timespec="milliseconds"), f"{time.monotonic() - self.t0:.3f}"]
+        for p in self.pids:
+            v = values.get(p)
+            if v is None:
+                row.append("")
+            elif v[0] is not None:
+                row.append(f"{v[0]:.4f}" if isinstance(v[0], float) else str(v[0]))
+            else:
+                row.append(v[1])
+        self.writer.writerow(row)
+        self.rows += 1
+        if self.rows % 20 == 0:
+            self.fh.flush()
+
+    def close(self):
+        try:
+            self.fh.flush()
+            self.fh.close()
+        except Exception:
+            pass
