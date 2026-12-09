@@ -26,6 +26,7 @@ from core.insights import ENGINE_TEST_PIDS, analyze_engine_test, analyze_session
 from ui import theme
 from ui.common import FindingList, Segmented, StatCard, hint_label
 from ui.tab_ai import AiPanel
+from ui.tab_checkout import CheckoutPanel
 
 TONE_COLOR = {bt.OK: theme.SUCCESS, bt.WARN: theme.WARNING, bt.BAD: theme.DANGER, None: theme.MUTED}
 
@@ -61,10 +62,12 @@ class GuidedTab(QWidget):
 
         self.stack = QStackedWidget()
         self.seg = Segmented(
-            ["  Análisis del escaneo  ", "  Prueba de motor  ", "  Batería y carga  ", "  Explicar con IA  "], self.stack
+            ["  Análisis del escaneo  ", "  Reparación paso a paso  ", "  Prueba de motor  ", "  Batería y carga  ", "  Explicar con IA  "], self.stack
         )
         lay.addWidget(self.seg)
         self.stack.addWidget(self._build_analysis())
+        self.checkout = CheckoutPanel(app)
+        self.stack.addWidget(self.checkout)
         self.stack.addWidget(self._build_engine())
         self.stack.addWidget(self._build_battery())
         self.ai = AiPanel(app)
@@ -103,7 +106,7 @@ class GuidedTab(QWidget):
 
     def open_ai(self):
         self.app.show_page(self)
-        self.seg.select(3)
+        self.seg.select(4)
 
     def analyze(self):
         s = self.app.current_session()
@@ -326,7 +329,9 @@ class GuidedTab(QWidget):
         return w
 
     def set_vehicle(self, vid):
-        """Llamado al identificar el vehículo: marca la casilla de eléctrico si aplica."""
+        """Llamado al identificar el vehículo: marca la casilla de eléctrico si aplica y carga el avance de reparación."""
+        if vid is not None and (vid.vin or not self.checkout.vin):
+            self.checkout.set_vin(vid.vin)
         if vid and vid.ev and not self.chk_ev.isChecked():
             self.chk_ev.setChecked(True)
 

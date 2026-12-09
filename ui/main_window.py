@@ -551,6 +551,7 @@ class MainWindow(QMainWindow):
         if vin:
             self.setWindowTitle(f"{APP_TITLE} — {vin}")
             self.vehicle_tab.set_vin(vin)
+        self.guided_tab.checkout.analyze()      # reparación paso a paso: agrega fallas nuevas y guarda el avance
         self._persist_session()
         self.guided_tab.analyze()
         self.set_status(

@@ -134,6 +134,7 @@ QGroupBox::title {{
     subcontrol-origin: padding; subcontrol-position: top left;
     left: 14px; top: 12px; color: {MUTED}; font-size: 9pt; font-weight: 700;
 }}
+#card[current="true"] {{ border: 1px solid {ACCENT}; }}
 #statLabel {{ color: {MUTED}; font-size: 9pt; font-weight: 600; }}
 #statValue {{ font-size: 20pt; font-weight: 700; }}
 #statSub {{ color: {MUTED}; font-size: 9pt; }}

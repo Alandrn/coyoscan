@@ -27,6 +27,19 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y
 - "Buscar recalls": llamados a revisión de la NHTSA para el modelo.
 - Si la NHTSA identifica la marca, se elige sola la lista de módulos de esa marca.
 - Base de datos v2: tablas `vehicle_data` (caché, correcciones, progreso) y `repairs` (historial de reparaciones).
+- **Reparación paso a paso** (nueva sección de Diagnóstico guiado): "Analizar fallas" junta los códigos OBD
+  (almacenados, pendientes, permanentes), los de Módulos y fallas sin código (voltaje bajo/alto, sobrecalentamiento),
+  con evidencia del freeze frame y del Modo 06.
+- 31 guías de reparación (batería, códigos U, mezcla pobre/rica, fallas de encendido, bobinas, inyectores, O2,
+  catalizador, EVAP, EGR, MAF, MAP, temperatura, termostato, sobrecalentamiento, aceite, acelerador, ralentí, VVT,
+  CKP/CMP, detonación, ventilador, velocidad, transmisión, ABS, airbag y genérica). Cada una con gravedad,
+  "¿Puedo manejar?", explicación, causas y pasos de Fácil a Difícil con herramientas, tiempo, costo ($/$$/$$$),
+  advertencias de seguridad y pista de fusibles/relés.
+- Los pasos se desbloquean en orden con "No lo solucionó → siguiente paso"; "Esto lo solucionó", "Reabrir (la falla
+  regresó)", notas por paso y recomendación de taller cuando se acaban los pasos.
+- Prioridad entre fallas ("Primero resuelve X": batería antes que códigos U; mezcla y encendido antes que
+  catalizador). Aviso si una falla solucionada vuelve a aparecer en un escaneo.
+- El avance se guarda por VIN y cada resultado queda en el historial de reparaciones.
 
 ### Cambiado
 - **Carpeta de datos `%APPDATA%\CoyoScan`.** En el primer arranque se copia `%APPDATA%\OBDScanner`
