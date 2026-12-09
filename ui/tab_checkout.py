@@ -33,6 +33,7 @@ from core.guides import DIFICIL, FACIL, INTERMEDIO
 from ui import theme
 from ui.check_runner import run_check
 from ui.common import hint_label
+from ui.fuses_dialog import open_fuses
 
 log = logging.getLogger(__name__)
 
@@ -357,6 +358,10 @@ class CheckoutPanel(QWidget):
             cl.addWidget(_label(f"<b>Fusibles / relés:</b> {step.fuses}", f"color: {theme.INFO};"))
 
         extra = QHBoxLayout()
+        if step.fuses:
+            b = QPushButton("Ver mis diagramas de fusibles")
+            b.clicked.connect(lambda: open_fuses(self.app, self.app.vehicle_tab.vid, self))
+            extra.addWidget(b)
         if step.check and self.check_runner:
             b = QPushButton("Ejecutar verificación automática")
             b.setToolTip("CoyoScan hace la medición y agrega el resultado como evidencia")

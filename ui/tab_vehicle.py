@@ -41,6 +41,7 @@ from core.vehicles import (
 )
 from ui import theme
 from ui.common import FindingList, StatCard, hint_label
+from ui.fuses_dialog import open_fuses
 
 
 class FeatureCard(QFrame):
@@ -381,6 +382,10 @@ class VehicleTab(QWidget):
         row2.addWidget(self.btn_recalls)
         row2.addWidget(self.btn_modules)
         cl.addLayout(row2)
+        self.btn_fuses = QPushButton("Diagramas de fusibles")
+        self.btn_fuses.setToolTip("Fotos o PDF de la caja de fusibles de este vehículo, con zoom")
+        self.btn_fuses.clicked.connect(lambda: open_fuses(self.app, self.vid, self))
+        cl.addWidget(self.btn_fuses)
         left.addWidget(card)
 
         cap2 = QLabel("FUNCIONES PARA ESTE VEHÍCULO")

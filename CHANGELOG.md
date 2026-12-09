@@ -47,6 +47,9 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y
   calentamiento (termostato), barrido del acelerador y **"Borrar códigos y verificar"** (Modo 04 y servicio 0x14 en
   los módulos con códigos, vuelve a leer y dice si la falla regresó). El resultado se guarda como evidencia de la
   falla y en la sesión.
+- **Diagramas de fusibles** por vehículo (Funciones del vehículo y pasos que mencionan fusibles): agrega fotos de la
+  tapa de la caja o el PDF del manual; se guarda una copia en la carpeta de datos y se ven con zoom (rueda del mouse,
+  arrastrar, páginas del PDF). "Buscar manual en internet" abre el navegador; no se descarga nada.
 
 ### Cambiado
 - Simulador: MAF y MAP coherentes con un motor de 1.6 L para que la verificación del MAF tenga sentido.
