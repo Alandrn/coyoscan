@@ -40,8 +40,16 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y
 - Prioridad entre fallas ("Primero resuelve X": batería antes que códigos U; mezcla y encendido antes que
   catalizador). Aviso si una falla solucionada vuelve a aparecer en un escaneo.
 - El avance se guarda por VIN y cada resultado queda en el historial de reparaciones.
+- **Verificaciones automáticas** (menú "Verificaciones" y botón en los pasos que las usan), guiadas fase por fase
+  en el hilo del ELM327: batería y carga (motor apagado y encendido), ajustes de combustible en ralentí y a 2500 RPM
+  (distingue fuga de vacío de falta de gasolina/MAF), contadores de fallas por cilindro (Modo 06), sensores de
+  oxígeno delantero y trasero (catalizador), MAF contra la cilindrada, MAP contra la barométrica, curva de
+  calentamiento (termostato), barrido del acelerador y **"Borrar códigos y verificar"** (Modo 04 y servicio 0x14 en
+  los módulos con códigos, vuelve a leer y dice si la falla regresó). El resultado se guarda como evidencia de la
+  falla y en la sesión.
 
 ### Cambiado
+- Simulador: MAF y MAP coherentes con un motor de 1.6 L para que la verificación del MAF tenga sentido.
 - **Carpeta de datos `%APPDATA%\CoyoScan`.** En el primer arranque se copia `%APPDATA%\OBDScanner`
   (historial, clave de IA, registros); la carpeta anterior queda intacta como respaldo. Si la copia falla,
   se sigue usando la anterior y se reintenta en el siguiente arranque.

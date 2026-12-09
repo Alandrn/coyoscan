@@ -35,7 +35,7 @@ SCENARIOS = {
     "mezcla_pobre": {**_BASE, "title": "Mezcla pobre por fuga de vacío (Nissan March 2014)",
                      "vin": with_check_digit("3N1CK3CD0EL200001"), "stored": ["P0171"], "pending": [],
                      "permanent": ["P0171"], "active": ["P0171"], "trims": (19.0, 4.0), "misfire": {},
-                     "cat_ok": True, "maf_factor": 0.8},
+                     "cat_ok": True, "maf_factor": 0.6},
     "falla_encendido": {**_BASE, "title": "Falla de encendido cilindro 2 (Chevrolet Spark 2015)",
                         "vin": with_check_digit("KL8CB6S90FC700001"), "stored": ["P0302", "P0300"], "pending": [],
                         "permanent": ["P0302"], "active": ["P0302"], "trims": (3.0, 2.0),
@@ -244,7 +244,9 @@ class SimulatedELM327:
         tps = 12 + 30 * (0.5 + 0.5 * math.sin(t / 3.0))
         if sc["tps_glitch"] and (t % 5.0) < 0.4:
             tps = 0.0                                  # caída momentánea de la señal del acelerador
-        maf = rpm * load / 6000.0 * sc["maf_factor"]
+        map_kpa = (22 + load * 0.9) if on else 87     # vacío en ralentí ≈ 40 kPa; motor apagado = barométrica
+        # MAF físicamente coherente con un motor de 1.6 L (densidad del aire * RPM * presión del múltiple)
+        maf = 1.6 * rpm / 120.0 * 0.85 * 1.172 * (map_kpa / 101.3) * sc["maf_factor"]
         # Ajuste largo plazo: interpolado entre ralentí y 2500 RPM (una fuga de vacío pesa más en ralentí)
         frac = max(0.0, min(1.0, (rpm - 800) / 1700)) if on else 0.0
         ltft = sc["trims"][0] + (sc["trims"][1] - sc["trims"][0]) * frac
@@ -263,7 +265,7 @@ class SimulatedELM327:
         if pid == 0x07:
             return [max(0, min(255, int(128 + ltft * 1.28 + math.sin(t / 5))))]
         if pid == 0x0B:
-            return [int(30 + load) if on else 87]       # motor apagado: MAP = presión barométrica
+            return [int(map_kpa)]
         if pid == 0x0C:
             v = int(rpm * 4)
             return [(v >> 8) & 0xFF, v & 0xFF]

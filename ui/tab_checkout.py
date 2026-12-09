@@ -16,18 +16,22 @@ from PySide6.QtWidgets import (
     QLabel,
     QListWidget,
     QListWidgetItem,
+    QMenu,
     QMessageBox,
     QPlainTextEdit,
     QPushButton,
     QScrollArea,
     QSplitter,
+    QToolButton,
     QVBoxLayout,
     QWidget,
 )
 
 from core import checkout as co
+from core.checks import CHECKS
 from core.guides import DIFICIL, FACIL, INTERMEDIO
 from ui import theme
+from ui.check_runner import run_check
 from ui.common import hint_label
 
 log = logging.getLogger(__name__)
@@ -71,7 +75,8 @@ class CheckoutPanel(QWidget):
         self.vin = ""
         self.checkout = co.Checkout()
         self.sel = None
-        self.check_runner = None      # bloque 4: fn(check_key, fid) para verificaciones automáticas
+        self.check_runner = self.run_check   # verificaciones automáticas (core/checks.py)
+        self._dlg = None
         self.ai_explainer = None      # bloque 6: fn(fid, step_index)
         self._notes = None
         lay = QVBoxLayout(self)
@@ -84,6 +89,16 @@ class CheckoutPanel(QWidget):
         self.btn_analyze.setCursor(Qt.PointingHandCursor)
         self.btn_analyze.clicked.connect(self.analyze)
         row.addWidget(self.btn_analyze)
+        self.btn_checks = QToolButton()
+        self.btn_checks.setText("Verificaciones  ▾")
+        self.btn_checks.setMinimumHeight(36)
+        self.btn_checks.setPopupMode(QToolButton.InstantPopup)
+        self.btn_checks.setToolTip("Mediciones automáticas con el ELM327 (batería, mezcla, sensores, borrar y verificar)")
+        menu = QMenu(self.btn_checks)
+        for key, chk in CHECKS.items():
+            menu.addAction(chk.title, lambda k=key: self.run_check(k))
+        self.btn_checks.setMenu(menu)
+        row.addWidget(self.btn_checks)
         self.lbl_top = hint_label(
             "Junta los códigos del Escaneo completo, los de Módulos y fallas sin código (voltaje, temperatura) y te guía "
             "paso a paso, de lo más fácil a lo más difícil. El avance se guarda para este vehículo."
@@ -416,8 +431,26 @@ class CheckoutPanel(QWidget):
         self._save()
         self.refresh()
 
+    def run_check(self, key, fid=None):
+        """Abre la verificación `key`; su resultado se agrega como evidencia a las fallas abiertas cuya guía la usa."""
+        self._dlg = run_check(self.app, key, on_result=lambda r: self._check_result(r, fid), parent=self)
+
+    def _check_result(self, result, fid=None):
+        text = result.evidence()
+        targets = {fid} if fid in self.checkout.faults else set()
+        for f, it in self.checkout.faults.items():
+            if it["status"] != co.SOLVED and any(s.check == result.key for s in self.checkout.guide(f).steps):
+                targets.add(f)
+        for code in result.data.get("returned") or []:
+            if code in self.checkout.faults:
+                targets.add(code)
+        for f in targets:
+            self.checkout.add_evidence(f, text)
+        self._save()
+        self.refresh()
+        self.app.set_status(f"{result.title}: {result.conclusion}")
+
     def add_evidence(self, fid, text):
-        """Usado por las verificaciones automáticas (bloque 4)."""
         if fid in self.checkout.faults:
             self.checkout.add_evidence(fid, text)
             self._save()
