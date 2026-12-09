@@ -9,6 +9,8 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y
 
 ## [Sin publicar]
 
+## [1.0.1] - 2026-12-09
+
 ### Agregado
 - Registro de errores en `%APPDATA%\OBDScanner\coyoscan.log` (rota a 1 MB, 3 copias). Antes, en el `.exe`
   los errores internos se perdían porque no hay consola; ahora sirven para diagnosticar fallas con el auto real.
@@ -34,5 +36,6 @@ Primera versión en GitHub.
 - Asistente de diagnóstico con IA (Claude), con clave por usuario cifrada con DPAPI.
 - Ejecutable para Windows con PyInstaller.
 
-[Sin publicar]: https://github.com/Alandrn/coyoscan/compare/v1.0.0...HEAD
+[Sin publicar]: https://github.com/Alandrn/coyoscan/compare/v1.0.1...HEAD
+[1.0.1]: https://github.com/Alandrn/coyoscan/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/Alandrn/coyoscan/releases/tag/v1.0.0
