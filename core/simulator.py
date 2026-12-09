@@ -8,13 +8,56 @@ Permite probar toda la app sin coche. Emula:
 - Controlador de batería del Nissan Leaf (79B/7BB, servicio 0x21 grupos 01/02/04)
 - La transmisión responde DTC solo por KWP2000 (servicio 0x18) para probar el respaldo.
 - Mensajes multi-trama ISO-TP (VIN, Mode 06, DIDs largos).
+- Escenarios de falla (SCENARIOS) para probar el diagnóstico guiado: mezcla pobre, falla de encendido,
+  termostato, batería, catalizador, acelerador y sin fallas. "base" es el comportamiento original.
 """
 
 import math
 import random  # solo para ruido de datos simulados (no criptografía)
 import time
 
+from core.vehicles import with_check_digit
+
 VIN = "1SIMOBD2TEST00001"
+
+# Cada escenario: VIN de ejemplo (con dígito verificador correcto), códigos, códigos "activos" (vuelven como
+# pendientes justo después de borrar porque la falla sigue presente), ajustes de combustible largo plazo
+# en ralentí y a ~2500 RPM (%), fallas de encendido por cilindro (Modo 06 TID 0B/0C), catalizador, temperatura
+# máxima del motor, voltaje de carga, factor del MAF y fallas del acelerador.
+_BASE = {
+    "title": "Falla de encendido + catalizador (original)",
+    "vin": VIN, "stored": ["P0301", "P0420"], "pending": ["P0171"], "permanent": ["P0420"], "active": ["P0301"],
+    "mil": True, "trims": (4.7, 4.7), "misfire": None, "cat_ok": False, "coolant_max": 92, "charge_v": 14.0,
+    "maf_factor": 1.0, "tps_glitch": False,
+}
+SCENARIOS = {
+    "base": _BASE,
+    "mezcla_pobre": {**_BASE, "title": "Mezcla pobre por fuga de vacío (Nissan March 2014)",
+                     "vin": with_check_digit("3N1CK3CD0EL200001"), "stored": ["P0171"], "pending": [],
+                     "permanent": ["P0171"], "active": ["P0171"], "trims": (19.0, 4.0), "misfire": {},
+                     "cat_ok": True, "maf_factor": 0.8},
+    "falla_encendido": {**_BASE, "title": "Falla de encendido cilindro 2 (Chevrolet Spark 2015)",
+                        "vin": with_check_digit("KL8CB6S90FC700001"), "stored": ["P0302", "P0300"], "pending": [],
+                        "permanent": ["P0302"], "active": ["P0302"], "trims": (3.0, 2.0),
+                        "misfire": {2: (85, 140), 3: (2, 1)}, "cat_ok": True},
+    "termostato": {**_BASE, "title": "Termostato abierto (VW Jetta 2012)",
+                   "vin": with_check_digit("3VWDX7AJ0CM300001"), "stored": ["P0128"], "pending": [],
+                   "permanent": ["P0128"], "active": [], "trims": (2.0, 1.0), "misfire": {}, "cat_ok": True,
+                   "coolant_max": 66},
+    "bateria": {**_BASE, "title": "Batería/alternador débil con códigos U (Honda Fit 2010)",
+                "vin": with_check_digit("JHMGE8H50AS000001"), "stored": ["U0100", "P0562"], "pending": [],
+                "permanent": [], "active": [], "trims": (2.0, 1.0), "misfire": {}, "cat_ok": True, "charge_v": 12.6},
+    "catalizador": {**_BASE, "title": "Catalizador gastado (Dodge Attitude 2017)",
+                    "vin": with_check_digit("ML3AB56J0HH000001"), "stored": ["P0420"], "pending": [],
+                    "permanent": ["P0420"], "active": [], "trims": (1.0, 0.0), "misfire": {}, "cat_ok": False},
+    "acelerador": {**_BASE, "title": "Sensor del acelerador con caídas (Hyundai Kona 2021)",
+                   "vin": with_check_digit("KM8K12AA0MU600001"), "stored": ["P2135"], "pending": [],
+                   "permanent": ["P2135"], "active": ["P2135"], "trims": (1.0, 1.0), "misfire": {},
+                   "cat_ok": True, "tps_glitch": True},
+    "sin_fallas": {**_BASE, "title": "Sin fallas (Fiat 500 2012)", "vin": with_check_digit("3C3CFFAR0CT000001"),
+                   "stored": [], "pending": [], "permanent": [], "active": [], "mil": False, "trims": (1.5, 0.5),
+                   "misfire": {}, "cat_ok": True},
+}
 
 
 def dtc_to_bytes(code: str):
@@ -55,11 +98,15 @@ class SimEcu:
 
 
 class SimulatedELM327:
-    def __init__(self):
+    def __init__(self, scenario: str = "base"):
         self.t0 = time.monotonic()
         self.reset_settings()
         self.clear_count = 0
-        self.mil = True
+        self.scenario = scenario if scenario in SCENARIOS else "base"
+        self.sc = SCENARIOS[self.scenario]
+        self.vin = self.sc["vin"]
+        self.mil = self.sc["mil"]
+        self.engine_on = True        # las pruebas pueden apagar el "motor" (RPM 0, voltaje de reposo)
         self._build_vehicle()
 
     def reset_settings(self):
@@ -74,16 +121,19 @@ class SimulatedELM327:
 
     # ------------------------------------------------------------------ vehículo
     def _build_vehicle(self):
+        sc = self.sc
+        VIN = self.vin  # el VIN del escenario (oculta al global a propósito)
         eng = SimEcu("Motor", "7E0", "7E8")
         eng.obd_pids = {
             0x01, 0x03, 0x04, 0x05, 0x06, 0x07, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F, 0x10,
-            0x11, 0x13, 0x15, 0x1C, 0x1F, 0x21, 0x24, 0x2F, 0x31, 0x33, 0x3C, 0x42,
+            0x11, 0x13, 0x14, 0x15, 0x1C, 0x1F, 0x21, 0x24, 0x2F, 0x31, 0x33, 0x3C, 0x42,
             0x43, 0x44, 0x45, 0x46, 0x47, 0x49, 0x4A, 0x4C, 0x51, 0x5C,
         }
-        eng.stored = ["P0301", "P0420"]
-        eng.pending = ["P0171"]
-        eng.permanent = ["P0420"]
-        eng.uds_dtcs = [("P0301", 0x00, 0x2F), ("P0420", 0x00, 0x2F), ("P0171", 0x00, 0x24)]
+        eng.stored = list(sc["stored"])
+        eng.pending = list(sc["pending"])
+        eng.permanent = list(sc["permanent"])
+        eng.uds_dtcs = ([(c, 0x00, 0x2F) for c in sc["stored"]] + [(c, 0x00, 0x24) for c in sc["pending"]])
+        self.active = list(sc["active"])
         eng.dids = {
             0xF190: VIN.encode(),
             0xF187: b"SIM-ECM-12345678",
@@ -116,7 +166,18 @@ class SimulatedELM327:
             (0xA4, 0x0B, 0x24, 1, 0, 65535),
             (0xA4, 0x0C, 0x24, 0, 0, 65535),
         ]
-        eng.freeze = {0x02: [0x03, 0x01], 0x04: [0x8C], 0x05: [0x6E], 0x0C: [0x0F, 0xA0], 0x0D: [0x3C], 0x11: [0x40], 0x06: [0x98], 0x07: [0x84]}
+        if sc["misfire"] is not None:
+            # Contadores de fallas de encendido por cilindro (4 cilindros): TID 0B = ciclo actual, 0C = promedio
+            eng.mode06 = [r for r in eng.mode06 if not 0xA1 <= r[0] <= 0xAD]
+            tot_b = sum(v[0] for v in sc["misfire"].values())
+            tot_c = sum(v[1] for v in sc["misfire"].values())
+            eng.mode06 += [(0xA1, 0x0B, 0x24, tot_b, 0, 65535), (0xA1, 0x0C, 0x24, tot_c, 0, 65535)]
+            for cyl in range(1, 5):
+                b, c = sc["misfire"].get(cyl, (0, 0))
+                eng.mode06 += [(0xA1 + cyl, 0x0B, 0x24, b, 0, 65535), (0xA1 + cyl, 0x0C, 0x24, c, 0, 65535)]
+        eng.freeze = {0x04: [0x8C], 0x05: [0x6E], 0x0C: [0x0F, 0xA0], 0x0D: [0x3C], 0x11: [0x40], 0x06: [0x98], 0x07: [0x84]}
+        if sc["stored"]:
+            eng.freeze[0x02] = dtc_to_bytes(sc["stored"][0])
 
         tcm = SimEcu("Transmisión", "7E1", "7E9")
         tcm.obd_pids = {0x01, 0x0D, 0x1C}
@@ -174,12 +235,20 @@ class SimulatedELM327:
 
     def _pid_value(self, pid):
         t = self._t()
-        rpm = 800 + 1700 * (0.5 + 0.5 * math.sin(t / 3.0)) + random.uniform(-20, 20)  # nosec B311
-        speed = max(0, 60 + 40 * math.sin(t / 7.0))
-        coolant = min(92, 30 + t * 2)
-        load = 20 + 40 * (0.5 + 0.5 * math.sin(t / 3.0))
+        sc = self.sc
+        on = self.engine_on
+        rpm = (800 + 1700 * (0.5 + 0.5 * math.sin(t / 3.0)) + random.uniform(-20, 20)) if on else 0  # nosec B311
+        speed = max(0, 60 + 40 * math.sin(t / 7.0)) if on else 0
+        coolant = min(sc["coolant_max"], 30 + t * 2)
+        load = (20 + 40 * (0.5 + 0.5 * math.sin(t / 3.0))) if on else 0
         tps = 12 + 30 * (0.5 + 0.5 * math.sin(t / 3.0))
-        maf = rpm * load / 6000.0
+        if sc["tps_glitch"] and (t % 5.0) < 0.4:
+            tps = 0.0                                  # caída momentánea de la señal del acelerador
+        maf = rpm * load / 6000.0 * sc["maf_factor"]
+        # Ajuste largo plazo: interpolado entre ralentí y 2500 RPM (una fuga de vacío pesa más en ralentí)
+        frac = max(0.0, min(1.0, (rpm - 800) / 1700)) if on else 0.0
+        ltft = sc["trims"][0] + (sc["trims"][1] - sc["trims"][0]) * frac
+        charge = sc["charge_v"] + 0.1 * math.sin(t) if on else 12.5
         if pid == 0x01:
             a = (0x80 if self.mil else 0) | len(self.obd_ecus[0].stored)
             return [a, 0x07, 0x65, 0x04 if self.clear_count == 0 else 0x65]
@@ -192,9 +261,9 @@ class SimulatedELM327:
         if pid == 0x06:
             return [int(128 + 2.5 * math.sin(t))]
         if pid == 0x07:
-            return [int(128 + 6 + math.sin(t / 5))]
+            return [max(0, min(255, int(128 + ltft * 1.28 + math.sin(t / 5))))]
         if pid == 0x0B:
-            return [int(30 + load)]
+            return [int(30 + load) if on else 87]       # motor apagado: MAP = presión barométrica
         if pid == 0x0C:
             v = int(rpm * 4)
             return [(v >> 8) & 0xFF, v & 0xFF]
@@ -210,9 +279,15 @@ class SimulatedELM327:
         if pid == 0x11:
             return [int(tps * 255 / 100)]
         if pid == 0x13:
-            return [0x33]
+            return [0x03]                               # banco 1: sensor 1 (delantero) y 2 (trasero)
+        if pid == 0x14:
+            v = int((0.45 + 0.4 * math.sin(t * 3)) * 200) if on else 0
+            return [max(0, min(255, v)), 0x80]
         if pid == 0x15:
-            v = int((0.45 + 0.4 * math.sin(t * 3)) * 200)
+            if sc["cat_ok"]:
+                v = int((0.65 + 0.02 * math.sin(t / 4)) * 200)   # catalizador sano: sensor trasero estable
+            else:
+                v = int((0.45 + 0.4 * math.sin(t * 3)) * 200)   # catalizador gastado: copia al delantero
             return [max(0, min(255, v)), 0xFF]
         if pid == 0x1C:
             return [0x01]
@@ -236,7 +311,7 @@ class SimulatedELM327:
             v = int((520 + 40 * math.sin(t / 4) + 40) * 10)
             return [(v >> 8) & 0xFF, v & 0xFF]
         if pid == 0x42:
-            v = int((14.1 + 0.1 * math.sin(t)) * 1000)
+            v = int(charge * 1000)
             return [(v >> 8) & 0xFF, v & 0xFF]
         if pid == 0x43:
             v = int(load * 255 / 100)
@@ -367,7 +442,8 @@ class SimulatedELM327:
         if c == "DP":
             return ["AUTO, ISO 15765-4 (CAN 11/500)" if self.protocol == "0" else "ISO 15765-4 (CAN 11/500)"]
         if c == "RV":
-            return [f"{14.0 + random.uniform(-0.2, 0.2):.1f}V"]  # nosec B311
+            base = self.sc["charge_v"] if self.engine_on else (12.1 if self.scenario == "bateria" else 12.6)
+            return [f"{base + random.uniform(-0.1, 0.1):.1f}V"]  # nosec B311
         if c.startswith("SH"):
             self.header = c[2:]
             return ok
@@ -406,6 +482,11 @@ class SimulatedELM327:
         if sid in (0x03, 0x07, 0x0A):
             if not ecu.obd_pids:
                 return None
+            if sid == 0x07 and self.clear_count and ecu.name == "Motor":
+                # Una falla que sigue presente vuelve a aparecer como pendiente justo después de borrar
+                for code in self.active:
+                    if code not in ecu.pending:
+                        ecu.pending.append(code)
             lst = {0x03: ecu.stored, 0x07: ecu.pending, 0x0A: ecu.permanent}[sid]
             out = [sid + 0x40, len(lst)]
             for code in lst:
@@ -527,5 +608,6 @@ class SimulatedELM327:
                 ecu.stored = []
                 ecu.pending = []
                 self.mil = False
+                self.clear_count += 1
             return [0x54]
         return [0x7F, sid, 0x11]

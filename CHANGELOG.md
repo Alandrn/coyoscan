@@ -9,6 +9,13 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y
 
 ## [Sin publicar]
 
+### Agregado
+- Simulador con escenarios de falla elegibles desde la lista de puertos ("Simulador: …"): mezcla pobre por fuga
+  de vacío, falla de encendido en un cilindro, termostato abierto, batería/alternador débil con códigos U,
+  catalizador gastado, sensor del acelerador con caídas y sin fallas. Cada uno con un VIN de ejemplo válido.
+  Las fallas activas vuelven como pendientes tras borrar; sensor O2 delantero (PID 14) y trasero (PID 15).
+- Validación del dígito verificador del VIN (`core/vehicles.py`).
+
 ## [1.0.1] - 2026-12-09
 
 ### Agregado

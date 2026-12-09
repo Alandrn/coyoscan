@@ -33,6 +33,7 @@ from core.elm327 import ELM327, ELMError
 from core.parser import PROTOCOL_NAMES
 from core.report import build_report_html
 from core.scanner import OBDScanner
+from core.simulator import SCENARIOS
 from core.storage import History, app_data_dir
 from core.transport import SerialTransport, SimTransport, TcpTransport, TransportError, list_serial_ports
 from ui import theme
@@ -394,7 +395,10 @@ class MainWindow(QMainWindow):
         for dev, desc in list_serial_ports():
             self.cmb_port.addItem(f"{dev} — {desc}", ("serial", dev))
         self.cmb_port.addItem("WiFi / TCP (ej. 192.168.0.10:35000)", ("tcp",))
-        self.cmb_port.addItem("Simulador (sin vehículo)", ("sim",))
+        self.cmb_port.addItem("Simulador (sin vehículo)", ("sim", "base"))
+        for key, sc in SCENARIOS.items():
+            if key != "base":
+                self.cmb_port.addItem(f"Simulador: {sc['title']}", ("sim", key))
         # Preseleccionar un puerto Bluetooth si existe
         for i in range(self.cmb_port.count()):
             if "Bluetooth" in self.cmb_port.itemText(i) or "VEEPEAK" in self.cmb_port.itemText(i).upper():
@@ -420,7 +424,7 @@ class MainWindow(QMainWindow):
             host, _, port = text.strip().partition(":")
             transport = TcpTransport(host, int(port or 35000))
         else:
-            transport = SimTransport()
+            transport = SimTransport(scenario=data[1] if len(data) > 1 else "base")
 
         self.elm = ELM327(transport, log=lambda d, t: self.worker.log.emit(d, t))
         self.scanner = OBDScanner(self.elm)

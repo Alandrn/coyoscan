@@ -206,6 +206,63 @@ def valid_vin(vin: str) -> bool:
     return len(vin) == 17 and vin.isalnum() and not any(c in vin for c in "IOQ")
 
 
+# Dígito verificador (posición 9), norma 49 CFR 565 / ISO 3779
+_TRANSLIT = {
+    **{str(d): d for d in range(10)},
+    "A": 1, "B": 2, "C": 3, "D": 4, "E": 5, "F": 6, "G": 7, "H": 8,
+    "J": 1, "K": 2, "L": 3, "M": 4, "N": 5, "P": 7, "R": 9,
+    "S": 2, "T": 3, "U": 4, "V": 5, "W": 6, "X": 7, "Y": 8, "Z": 9,
+}
+_WEIGHTS = (8, 7, 6, 5, 4, 3, 2, 10, 0, 9, 8, 7, 6, 5, 4, 3, 2)
+
+
+def vin_check_digit(vin: str) -> str | None:
+    """Dígito verificador que le corresponde al VIN ('0'-'9' o 'X'). None si el VIN no es válido."""
+    vin = (vin or "").strip().upper()
+    if not valid_vin(vin):
+        return None
+    total = sum(_TRANSLIT[c] * w for c, w in zip(vin, _WEIGHTS, strict=True))
+    r = total % 11
+    return "X" if r == 10 else str(r)
+
+
+def check_digit_ok(vin: str) -> bool | None:
+    """True/False si el dígito verificador coincide. None si no aplica (VIN inválido).
+
+    Es obligatorio en vehículos para Norteamérica (VIN que empieza con 1-5). En otros mercados muchos
+    fabricantes lo calculan igual, pero no todos: ahí un 'no coincide' es solo un aviso.
+    """
+    d = vin_check_digit(vin)
+    if d is None:
+        return None
+    return vin.strip().upper()[8] == d
+
+
+def with_check_digit(vin: str) -> str:
+    """Devuelve el VIN con el dígito verificador corregido (para VIN de ejemplo del simulador y pruebas)."""
+    vin = (vin or "").strip().upper()
+    if len(vin) != 17:
+        return vin
+    tmp = vin[:8] + "0" + vin[9:]
+    d = vin_check_digit(tmp)
+    return vin[:8] + d + vin[9:] if d else vin
+
+
+# Marca (texto de NHTSA o capturado) -> paquete de funciones
+_MAKE_PACKAGES = {
+    "NISSAN": "nissan", "INFINITI": "nissan", "HYUNDAI": "hyundai", "KIA": "hyundai", "GENESIS": "hyundai",
+    "HONDA": "honda", "ACURA": "honda", "MITSUBISHI": "mitsubishi", "CHEVROLET": "gm", "GMC": "gm",
+    "BUICK": "gm", "CADILLAC": "gm", "PONTIAC": "gm", "SATURN": "gm", "CHRYSLER": "chrysler", "DODGE": "chrysler",
+    "JEEP": "chrysler", "RAM": "chrysler", "FIAT": "fiat", "VOLKSWAGEN": "vag", "AUDI": "vag", "SEAT": "vag",
+    "SKODA": "vag", "TOYOTA": "toyota", "LEXUS": "toyota", "SCION": "toyota", "FORD": "ford", "MAZDA": "ford",
+    "LINCOLN": "ford", "MERCURY": "ford",
+}
+
+
+def package_for_make(make: str) -> str:
+    return _MAKE_PACKAGES.get((make or "").strip().upper(), "generic")
+
+
 def model_year(vin: str, today: date | None = None):
     """Año modelo (carácter 10). Resuelve el ciclo de 30 años eligiendo el año más reciente posible."""
     if not valid_vin(vin):

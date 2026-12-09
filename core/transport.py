@@ -172,11 +172,11 @@ class SimTransport(BaseTransport):
 
     name = "sim"
 
-    def __init__(self, latency: float = 0.01):
+    def __init__(self, latency: float = 0.01, scenario: str = "base"):
         from core.simulator import SimulatedELM327
 
         self.latency = latency
-        self._elm = SimulatedELM327()
+        self._elm = SimulatedELM327(scenario)
         self._rx = bytearray()
         self._buf = bytearray()
         self._lock = threading.Lock()
