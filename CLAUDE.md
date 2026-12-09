@@ -10,8 +10,8 @@ ir directo a la tarea que se pida** (normalmente, problemas encontrados al proba
 ## Comandos
 
 ```bat
-.venv\Scripts\python main.py --sim                 :: app con vehículo simulado
-.venv\Scripts\python -m unittest discover -s tests :: 36 tests (núcleo, comparativa, historial, entrega 1, IA)
+.venv\Scripts\python main.py --sim [escenario]     :: app con vehículo simulado (escenarios: core/simulator.py)
+.venv\Scripts\python -m unittest discover -s tests :: pruebas (núcleo, escenarios, identidad, entrega 1, IA, v2)
 .venv\Scripts\python tools\capturas.py <carpeta>   :: PNG de cada página con el simulador (historial temporal)
 build_exe.bat                                       :: genera dist\CoyoScan\CoyoScan.exe (PyInstaller)
 .venv\Scripts\python -m ruff check .               :: análisis estático (requirements-dev.txt), debe dar 0
@@ -22,10 +22,10 @@ build_exe.bat                                       :: genera dist\CoyoScan\Coyo
 - En el escritorio hay un acceso directo `CoyoScan.lnk` → `dist\CoyoScan\CoyoScan.exe`. **Tras cambiar código,
   recompilar con el comando de `build_exe.bat`** para que el acceso directo use la versión nueva
   (cerrar antes la app si está abierta: el exe bloquea la carpeta `dist`).
-- Errores internos: `%APPDATA%\OBDScanner\coyoscan.log` (`core/logs.py`, se configura en `main()`). Cada módulo usa
+- Errores internos: `%APPDATA%\CoyoScan\coyoscan.log` (`core/logs.py`, se configura en `main()`). Cada módulo usa
   `log = logging.getLogger(__name__)`; no usar `except Exception: pass` sin registrar.
 - Para revisar la UI, usar `tools/capturas.py` y leer los PNG, en vez de pedir capturas al usuario.
-- Nunca correr pruebas que guarden en el historial real (`%APPDATA%\OBDScanner\historial.db`): usar APPDATA temporal
+- Nunca correr pruebas que guarden en el historial real (`%APPDATA%\CoyoScan\historial.db`): usar APPDATA temporal
   como hace `tools/capturas.py`.
 
 ## Arquitectura
@@ -71,10 +71,11 @@ build_exe.bat                                       :: genera dist\CoyoScan\Coyo
 - **IA hecha (2026-11-11)**: `core/ai.py` + `ui/tab_ai.py` (4.ª sección de Diagnóstico guiado; botón también en
   Historial). Modelo `claude-opus-5-5` (elegido por el usuario), effort `medium`, streaming en hilo propio (no el del
   ELM), `fallbacks: "default"` (beta `server-side-fallback-2026-07-01`), caché automática. Contexto sin VIN (solo
-  marca/modelo/año) + escaneo anterior. Clave por usuario cifrada con DPAPI en `%APPDATA%\OBDScanner\ia_clave.bin`
+  marca/modelo/año) + escaneo anterior. Clave por usuario cifrada con DPAPI en `%APPDATA%\CoyoScan\ia_clave.bin`
   (nunca incrustarla en el exe). Conversación guardada en la sesión (`ai`) y en el PDF. Pruebas sin red con cliente
   simulado (`tests/test_ai.py`): nunca llamar la API real en pruebas (cuesta saldo del usuario).
-- La carpeta de datos sigue llamándose `%APPDATA%\OBDScanner` a propósito (no perder historial).
+- Carpeta de datos: `%APPDATA%\CoyoScan` desde la v2. Al primer arranque se COPIA `%APPDATA%\OBDScanner` (queda como
+  respaldo) en `core/storage.migrate_data_dir`.
 - Autos sin VIN se agrupan como `SIN-VIN` en el historial.
 - **Plan acordado (2026-11-10)**: entrega 1 HECHA (ver arriba, probada solo con simulador). Entrega 2: activaciones
   del Hyundai Kona 2021 con candados de seguridad (motor apagado/0 km/h/voltaje, confirmación, apagado automático).

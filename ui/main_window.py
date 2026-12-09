@@ -627,7 +627,7 @@ class MainWindow(QMainWindow):
         if not path:
             return
         doc = QTextDocument()
-        doc.setHtml(build_report_html(data))
+        doc.setHtml(build_report_html(data, theme.resource_path("assets", "coyoscan.png")))
         printer = QPrinter(QPrinter.HighResolution)
         printer.setOutputFormat(QPrinter.PdfFormat)
         printer.setOutputFileName(path)

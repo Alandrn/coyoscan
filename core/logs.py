@@ -1,5 +1,5 @@
 """
-Registro de errores de CoyoScan en %APPDATA%\\OBDScanner\\coyoscan.log.
+Registro de errores de CoyoScan en %APPDATA%\\CoyoScan\\coyoscan.log.
 
 El ejecutable no tiene consola: sin este archivo, los errores internos se perderían.
 Se rota a 1 MB (3 copias) para no crecer sin límite.

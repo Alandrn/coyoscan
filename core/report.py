@@ -3,6 +3,7 @@ Generación de reporte de diagnóstico en HTML (se exporta a PDF desde la UI con
 """
 
 import html
+import os
 from datetime import datetime
 
 
@@ -10,7 +11,8 @@ def _e(x):
     return html.escape(str(x if x is not None else ""))
 
 
-def build_report_html(session: dict) -> str:
+def build_report_html(session: dict, logo_path: str | None = None) -> str:
+    """logo_path: imagen del logo (opcional). Si no existe, el reporte sale sin logo."""
     s = session
     parts = []
     parts.append(
@@ -26,7 +28,12 @@ def build_report_html(session: dict) -> str:
         .muted { color: #666; }
         </style></head><body>"""
     )
-    parts.append("<h1>CoyoScan — Reporte de diagnóstico OBD-II</h1>")
+    logo = ""
+    if logo_path and os.path.isfile(logo_path):
+        logo = f"<img src='{_e(logo_path.replace(os.sep, '/'))}' width='56' height='56'>&nbsp;&nbsp;"
+    parts.append(f"<table style='border:none; width:auto'><tr><td style='border:none; vertical-align:middle'>{logo}</td>"
+                 "<td style='border:none; vertical-align:middle'><h1>CoyoScan — Reporte de diagnóstico OBD-II</h1>"
+                 "</td></tr></table>")
     parts.append(f"<div class='muted'>Generado: {_e(s.get('datetime') or datetime.now().isoformat(timespec='seconds'))}</div>")
 
     parts.append("<h2>Vehículo</h2><table>")

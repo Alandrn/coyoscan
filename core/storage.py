@@ -6,6 +6,7 @@ import csv
 import json
 import logging
 import os
+import shutil
 import sqlite3
 import time
 from datetime import datetime
@@ -13,9 +14,44 @@ from datetime import datetime
 log = logging.getLogger(__name__)
 
 
+DATA_DIR_NAME = "CoyoScan"
+OLD_DATA_DIR_NAME = "OBDScanner"      # nombre anterior a la v2: se copia una vez y se deja como respaldo
+MIGRATION_NOTE = "migrado_desde_OBDScanner.txt"
+
+
+def _base_dir():
+    return os.environ.get("APPDATA") or os.path.join(os.path.expanduser("~"), ".local", "share")
+
+
+def migrate_data_dir(base: str) -> str:
+    """Copia %APPDATA%/OBDScanner a %APPDATA%/CoyoScan la primera vez. Devuelve la carpeta a usar.
+
+    Se COPIA (no se mueve): la carpeta vieja queda intacta como respaldo. La copia se hace en una carpeta
+    temporal y solo se renombra al terminar, para no dejar una carpeta a medias si algo falla. Si la copia
+    falla se sigue usando la carpeta vieja (no se pierde nada) y se reintenta en el siguiente arranque.
+    """
+    new = os.path.join(base, DATA_DIR_NAME)
+    old = os.path.join(base, OLD_DATA_DIR_NAME)
+    if os.path.isdir(new) or not os.path.isdir(old):
+        return new
+    tmp = new + ".migrando"
+    try:
+        if os.path.isdir(tmp):
+            shutil.rmtree(tmp)
+        shutil.copytree(old, tmp)
+        with open(os.path.join(tmp, MIGRATION_NOTE), "w", encoding="utf-8") as fh:
+            fh.write(f"Datos copiados desde {old} el {datetime.now():%Y-%m-%d %H:%M}.\n"
+                     "La carpeta anterior se dejó como respaldo; puedes borrarla cuando verifiques que todo está bien.\n")
+        os.replace(tmp, new)
+        log.info("Datos migrados de %s a %s", old, new)
+        return new
+    except OSError:
+        log.exception("No se pudo copiar %s a %s; se sigue usando la carpeta anterior", old, new)
+        return old
+
+
 def app_data_dir():
-    base = os.environ.get("APPDATA") or os.path.join(os.path.expanduser("~"), ".local", "share")
-    path = os.path.join(base, "OBDScanner")
+    path = migrate_data_dir(_base_dir())
     os.makedirs(path, exist_ok=True)
     return path
 

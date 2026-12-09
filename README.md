@@ -36,7 +36,7 @@ Ejecutable: `build_exe.bat` (PyInstaller) → `dist\CoyoScan\CoyoScan.exe`.
 | Terminal | Comandos AT / hex crudos con confirmación para servicios que escriben en la ECU |
 | Historial | Autos escaneados, cada escaneo guardado automáticamente, comparativa con lecturas anteriores, exportación PDF |
 
-Datos de la app (historial, logs): `%APPDATA%\OBDScanner`.
+Datos de la app (historial, logs, clave de IA): `%APPDATA%\CoyoScan` (desde la v2; la carpeta anterior `%APPDATA%\OBDScanner` se copia sola la primera vez y queda como respaldo).
 
 Descripciones de códigos de marca: agrega líneas `CODIGO;Descripción` a `dtc_extra.csv`.
 

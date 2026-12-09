@@ -215,6 +215,14 @@ class GuidedTab(QWidget):
         def done(res):
             idle, high = res
             self._engine_done()
+            n_high = len(high.get(0x0C, []))
+            if n_high < 5:
+                # Las RPM estuvieron fuera de rango casi toda la fase 2: no hay datos para un resultado confiable
+                self.lbl_phase.setText("No se mantuvieron las ~2500 RPM el tiempo suficiente. Repite la prueba.")
+                QMessageBox.warning(self, "Prueba de motor",
+                                    f"Solo se obtuvieron {n_high} lecturas a ~2500 RPM. Mantén las RPM estables "
+                                    "entre 2200 y 2900 durante toda la fase 2 y repite la prueba.")
+                return
             self.lbl_phase.setText("Prueba terminada. Ya puedes soltar el acelerador.")
             findings = analyze_engine_test(idle, high)
             self.list_engine.set_findings(findings)

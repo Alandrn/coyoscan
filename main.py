@@ -2,6 +2,7 @@
 CoyoScan — escáner OBD-II para ELM327 (Veepeak VP11 Bluetooth y compatibles).
 
 Ejecutar:  python main.py
+           python main.py --sim [escenario]   (escenarios: ver core/simulator.py SCENARIOS)
 """
 
 import logging
@@ -10,12 +11,14 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+from PySide6.QtCore import QTimer
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication
 
 from core.logs import setup_logging
 from core.storage import app_data_dir
 from ui.main_window import MainWindow
+from ui.splash import make_splash, show_message
 from ui.theme import apply_theme, resource_path
 
 log = logging.getLogger("coyoscan")
@@ -36,11 +39,21 @@ def main():
     app.setApplicationName("CoyoScan")
     app.setWindowIcon(QIcon(resource_path("assets", "coyoscan.png")))
     apply_theme(app)
+    splash = make_splash()
+    splash.show()
+    show_message(splash, "Cargando…")
+    app.processEvents()
     win = MainWindow()
     win.show()
+    QTimer.singleShot(600, lambda: splash.finish(win))
     if "--sim" in sys.argv:
-        idx = win.cmb_port.findText("Simulador (sin vehículo)")
-        win.cmb_port.setCurrentIndex(idx)
+        i = sys.argv.index("--sim")
+        scenario = sys.argv[i + 1] if i + 1 < len(sys.argv) and not sys.argv[i + 1].startswith("-") else "base"
+        for idx in range(win.cmb_port.count()):
+            data = win.cmb_port.itemData(idx)
+            if data and data[0] == "sim" and data[1] == scenario:
+                win.cmb_port.setCurrentIndex(idx)
+                break
         win.connect()
     sys.exit(app.exec())
 

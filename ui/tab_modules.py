@@ -291,7 +291,11 @@ class ModulesTab(QWidget):
             self.render_list()
             self.show_selected()
 
-        self.app.worker.submit(job, on_done=done)
+        def err(msg):
+            QMessageBox.critical(self, "Borrar DTC", f"No se pudo borrar: hubo un error de comunicación.\n\n{msg}\n\n"
+                                 "Los códigos del módulo siguen guardados.")
+
+        self.app.worker.submit(job, on_done=done, on_error=err)
 
     # ------------------------------------------------------------------ vista
     def current(self):

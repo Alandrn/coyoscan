@@ -15,6 +15,20 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y
   catalizador gastado, sensor del acelerador con caídas y sin fallas. Cada uno con un VIN de ejemplo válido.
   Las fallas activas vuelven como pendientes tras borrar; sensor O2 delantero (PID 14) y trasero (PID 15).
 - Validación del dígito verificador del VIN (`core/vehicles.py`).
+- Pantalla de inicio (splash) con el logo, y logo en el encabezado del reporte PDF. Sin el archivo del logo
+  la app y el reporte funcionan igual.
+- `main.py --sim <escenario>` para abrir directo un escenario del simulador.
+
+### Cambiado
+- **Carpeta de datos `%APPDATA%\CoyoScan`.** En el primer arranque se copia `%APPDATA%\OBDScanner`
+  (historial, clave de IA, registros); la carpeta anterior queda intacta como respaldo. Si la copia falla,
+  se sigue usando la anterior y se reintenta en el siguiente arranque.
+
+### Corregido
+- Borrar códigos (OBD y de módulo) ahora avisa claramente si hubo un error de comunicación; antes el error
+  solo aparecía en la barra de estado y podía parecer que sí se borraron.
+- La prueba de motor avisa y pide repetir si no se mantuvieron las ~2500 RPM el tiempo suficiente, en lugar
+  de analizar con pocos datos.
 
 ## [1.0.1] - 2026-12-09
 

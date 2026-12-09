@@ -221,7 +221,7 @@ class HistoryTab(QWidget):
             else:
                 self.lbl_detail.setText(f"Escaneo #{b}")
             self._paper_view()
-            self.view.setHtml(build_report_html(new))
+            self.view.setHtml(build_report_html(new, theme.resource_path("assets", "coyoscan.png")))
 
     def _dark_view(self):
         self.view.setStyleSheet("")

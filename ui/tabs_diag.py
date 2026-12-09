@@ -238,7 +238,11 @@ class DtcTab(QWidget):
             else:
                 QMessageBox.warning(self, "Borrado", f"La ECU no confirmó el borrado. {errors}")
 
-        self.app.worker.submit(self.app.scanner.clear_dtcs, on_done=done)
+        def err(msg):
+            QMessageBox.critical(self, "Borrado", f"No se pudo borrar: hubo un error de comunicación.\n\n{msg}\n\n"
+                                 "Los códigos siguen guardados. Revisa la conexión y vuelve a intentar.")
+
+        self.app.worker.submit(self.app.scanner.clear_dtcs, on_done=done, on_error=err)
 
     def search_web(self):
         row = self.tbl.currentRow()

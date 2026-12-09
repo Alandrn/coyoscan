@@ -51,7 +51,7 @@ class KeyStorageTests(unittest.TestCase):
     def test_roundtrip(self):
         with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, {"APPDATA": d, "ANTHROPIC_API_KEY": ""}):
             ai.save_api_key("sk-ant-api03-PRUEBA-1234567890")
-            with open(os.path.join(d, "OBDScanner", "ia_clave.bin"), "rb") as fh:
+            with open(os.path.join(d, "CoyoScan", "ia_clave.bin"), "rb") as fh:
                 raw = fh.read()
             self.assertNotIn(b"PRUEBA", raw)          # no queda en texto plano
             self.assertEqual(ai.load_api_key(), "sk-ant-api03-PRUEBA-1234567890")
