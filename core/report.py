@@ -181,6 +181,51 @@ def build_report_html(session: dict, logo_path: str | None = None) -> str:
         for tone, text in ev.get("findings") or []:
             parts.append(f"<p class='{'bad' if tone in ('bad', 'warn') else 'ok'}'>• {_e(text)}</p>")
 
+    checks = s.get("checks") or {}
+    if checks:
+        tone_names = {"ok": ("Bien", "ok"), "warn": ("Atención", "bad"), "bad": ("Problema", "bad")}
+        parts.append("<h2>Verificaciones automáticas (medidas por CoyoScan)</h2>")
+        parts.append("<table><tr><th>Verificación</th><th>Resultado</th><th>Detalle</th></tr>")
+        for c in checks.values():
+            word, cls = tone_names.get(c.get("tone"), ("Información", "muted"))
+            detail = "<br>".join(_e(d) for d in c.get("details") or [])
+            parts.append(f"<tr><td>{_e(c.get('title'))}</td><td class='{cls}'><b>{word}:</b> {_e(c.get('conclusion'))}"
+                         f"</td><td>{detail}</td></tr>")
+        parts.append("</table>")
+
+    co = s.get("checkout") or []
+    if co:
+        parts.append("<h2>Reparación paso a paso (checkout)</h2>")
+        parts.append("<p class='muted'>Los resultados de cada paso los marcó el usuario. Lleva esta hoja al taller para "
+                     "no repetir lo que ya se revisó.</p>")
+        status_cls = {"Solucionada": "ok", "Sin resolver": "bad"}
+        for f in co:
+            parts.append(f"<h3>{_e(f.get('fault'))} — <span class='{status_cls.get(f.get('status'), '')}'>"
+                         f"{_e(f.get('status'))}</span></h3>")
+            meta = [f"Guía: {_e(f.get('guide'))}"]
+            if f.get("sources"):
+                meta.append("Detectada en: " + _e(", ".join(f["sources"])))
+            if not f.get("present", True):
+                meta.append("No apareció en el último escaneo")
+            if f.get("reopened"):
+                meta.append(f"Reabierta {f['reopened']} vez/veces")
+            parts.append(f"<p class='muted'>{' · '.join(meta)}</p>")
+            if f.get("blocked_by"):
+                parts.append(f"<p class='bad'>Primero resuelve: {_e(', '.join(f['blocked_by']))}</p>")
+            for e in f.get("evidence") or []:
+                parts.append(f"<p>• {_e(e)}</p>")
+            if f.get("steps_done"):
+                parts.append("<table><tr><th>Paso</th><th>Nivel</th><th>Resultado</th><th>Notas</th></tr>")
+                for st in f["steps_done"]:
+                    cls = "ok" if st["result"] == "Lo solucionó" else ""
+                    parts.append(f"<tr><td>{st['n']}. {_e(st['title'])}</td><td>{_e(st['level'])}</td>"
+                                 f"<td class='{cls}'>{_e(st['result'])}</td><td>{_e(st.get('notes', ''))}</td></tr>")
+                parts.append("</table>")
+            if f.get("next_step"):
+                parts.append(f"<p><b>Siguiente paso:</b> {_e(f['next_step'])}</p>")
+            if f.get("workshop"):
+                parts.append(f"<p class='bad'>{_e(f['workshop'])}</p>")
+
     if s.get("ai"):
         from core.ai import turns_to_html
 

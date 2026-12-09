@@ -298,6 +298,29 @@ class Checkout:
         self.faults[fid].setdefault("history", []).append(
             {"ts": _now(), "event": event, "step": step_key, "notes": notes or ""})
 
+    def step_question(self, fid, i) -> str:
+        """Pregunta para 'Explicar este paso con IA' (incluye lo que dice la guía, para que no invente otro paso)."""
+        g = self.guide(fid)
+        s = g.step(i)
+        if s is None:
+            return ""
+        lines = [(f'Explícame el paso {i + 1} de {len(g.steps)} ({s.level}) de la guía "{g.title}" para la falla '
+                 f'{self.label(fid)}: "{s.title}".'),
+                 f"Lo que dice la guía de CoyoScan: {s.instructions}"]
+        if s.tools:
+            lines.append("Herramientas: " + ", ".join(s.tools))
+        if s.safety:
+            lines.append(f"Seguridad: {s.safety}")
+        if s.fuses:
+            lines.append(f"Fusibles/relés: {s.fuses}")
+        done = [g.steps[j].title for j in range(i)
+                if self.faults[fid]["steps"].get(g.steps[j].key, {}).get("result") == R_FAILED]
+        if done:
+            lines.append("Ya hice sin resultado: " + "; ".join(done) + ".")
+        lines.append("Dime cómo hacerlo en mi vehículo, qué observar y cómo saber si con esto se resolvió. "
+                     "No me adelantes los pasos siguientes.")
+        return "\n".join(lines)
+
     # ---------------------------------------------------------------- salida
     def to_dict(self) -> dict:
         return {"faults": self.faults}

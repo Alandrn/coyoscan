@@ -78,7 +78,7 @@ class CheckoutPanel(QWidget):
         self.sel = None
         self.check_runner = self.run_check   # verificaciones automáticas (core/checks.py)
         self._dlg = None
-        self.ai_explainer = None      # bloque 6: fn(fid, step_index)
+        self.ai_explainer = None      # fn(fid, step_index): lo conecta GuidedTab ("Explicar este paso con IA")
         self._notes = None
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 6, 0, 0)
@@ -143,12 +143,20 @@ class CheckoutPanel(QWidget):
         data = self.app.history.get_vehicle_data(vin, "checkout") if vin else None
         self.checkout = co.Checkout(data)
         self.sel = None
+        self.publish()
         self.refresh()
+
+    def publish(self):
+        """Pone el resumen del checkout en la sesión (PDF, IA, historial)."""
+        if self.checkout.faults:
+            self.app.session["checkout"] = self.checkout.summary()
+        else:
+            self.app.session.pop("checkout", None)
 
     def _save(self):
         if self.vin:
             self.app.history.set_vehicle_data(self.vin, "checkout", self.checkout.to_dict())
-        self.app.session["checkout"] = self.checkout.summary()
+        self.publish()
 
     def analyze(self):
         s = self.app.current_session()

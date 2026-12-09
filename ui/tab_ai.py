@@ -133,17 +133,31 @@ class AiPanel(QWidget):
         if not (s.get("readiness") or s.get("dtcs") or s.get("live") or s.get("battery_test") or s.get("ev_battery")):
             QMessageBox.information(self, "Explicar con IA", "Primero haz un Escaneo completo (o alguna prueba) para tener datos.")
             return
-        previous = None
+        self._start(s, self._previous(s), ("current", None), "Escaneo actual")
+
+    def _previous(self, s):
         h = self.app.history
         if self.app.session_id and s.get("vin"):
             prev_id = h.previous_session(s["vin"], self.app.session_id)
-            previous = h.session_data(prev_id) if prev_id else None
-        self._start(s, previous, ("current", None), "Escaneo actual")
+            return h.session_data(prev_id) if prev_id else None
+        return None
+
+    def explain_step(self, question):
+        """Pregunta sobre un paso del checkout: sigue la conversación actual o empieza una con el escaneo actual."""
+        if self.busy:
+            QMessageBox.information(self, "Explicar con IA", "Espera a que termine la respuesta en curso.")
+            return
+        if self.conv and self.source == ("current", None):
+            self._ask(question)
+            return
+        s = self.app.current_session()
+        self._start(s, self._previous(s), ("current", None), "Escaneo actual · paso del checkout",
+                    first_question=question)
 
     def explain_session(self, sid, data, previous):
         self._start(data, previous, ("history", sid), f"Escaneo #{sid} del historial")
 
-    def _start(self, session, previous, source, label):
+    def _start(self, session, previous, source, label, first_question=None):
         if self.busy:
             return
         key = ai.load_api_key()
@@ -160,7 +174,7 @@ class AiPanel(QWidget):
         veh = session.get("vehicle") or {}
         name = " ".join(str(x) for x in (veh.get("make"), veh.get("model"), veh.get("year")) if x)
         self.lbl_source.setText(f"{label}{' · ' + name if name else ''}" + (" · con comparación al anterior" if previous else ""))
-        self._ask(None)
+        self._ask(first_question)
 
     def send_question(self):
         q = self.ed_q.text().strip()

@@ -47,7 +47,20 @@ Reglas:
 taller, no reparación casera.
 - Recuerda en una línea al final que es una orientación y que conviene confirmar revisando la pieza.
 - Sé conciso: la primera respuesta debe caber en una pantalla (unas 350 palabras), salvo que haya muchos problemas.
-- En las preguntas de seguimiento responde directo a lo que pregunta, sin repetir toda la estructura."""
+- En las preguntas de seguimiento responde directo a lo que pregunta, sin repetir toda la estructura.
+- Separa lo MEDIDO de lo SUGERIDO: los datos del escáner y las "Verificaciones automáticas" son mediciones; los \
+resultados de los pasos del checkout los reporta el usuario; tus hipótesis márcalas como sugerencia ("probablemente", \
+"te sugiero comprobar"). No inventes mediciones ni valores de fábrica (resistencias, presiones, torques) que no \
+estén en los datos: si hacen falta, di que los consulte en el manual de su modelo.
+- Si hay un bloque "## Checkout de reparación", respeta su orden: atiende primero las fallas marcadas como \
+"Primero resuelve", y dentro de cada falla no sugieras saltar a pasos difíciles o caros mientras queden pasos \
+fáciles pendientes (salvo un riesgo de seguridad). Toma en cuenta los pasos que ya NO lo solucionaron y no los \
+repitas como si fueran nuevos.
+- Nunca recomiendes manipular componentes de las bolsas de aire (conectores amarillos, bolsas, pretensores, \
+clockspring) ni servicios de escritura o programación de computadoras del auto (reprogramar, codificar, \
+inmovilizador o llaves): eso es solo para taller especializado.
+- Si te piden explicar un paso del checkout, responde solo sobre ese paso: cómo hacerlo en este vehículo, qué \
+observar, cómo saber si resolvió la falla y las precauciones; sin la estructura completa de la primera respuesta."""
 
 
 # ---------------------------------------------------------------------- clave API (DPAPI)
@@ -116,6 +129,10 @@ def build_context(s: dict, previous: dict | None = None) -> str:
     name = " ".join(str(x) for x in (veh.get("make"), veh.get("model"), veh.get("year")) if x)
     L.append("# Datos del escáner")
     L.append(f"Vehículo: {name or 'no identificado (el usuario puede decírtelo)'}")
+    eng = [f"{veh['displacement_l']:.1f} L" if veh.get("displacement_l") else "",
+           f"{veh['cylinders']} cilindros" if veh.get("cylinders") else "", veh.get("engine") or "", veh.get("fuel") or ""]
+    if any(eng):
+        L.append("Motor: " + ", ".join(e for e in eng if e))
     if s.get("protocol"):
         L.append(f"Protocolo OBD: {s['protocol']}")
     if s.get("datetime"):
@@ -189,6 +206,35 @@ def build_context(s: dict, previous: dict | None = None) -> str:
             L.append(f"Celdas: mín {ev['cell_min']:.3f} V, máx {ev['cell_max']:.3f} V, diferencia {ev['cell_spread_mv']} mV")
         if ev.get("temps"):
             L.append(f"Temperaturas: {ev['temps']} °C")
+
+    checks = s.get("checks") or {}
+    if checks:
+        L.append("\n## Verificaciones automáticas (medidas por CoyoScan)")
+        tone_txt = {"ok": "bien", "warn": "atención", "bad": "problema"}
+        for c in checks.values():
+            L.append(f"- {c.get('title', '')} [{tone_txt.get(c.get('tone'), 'info')}]: {c.get('conclusion', '')}")
+            for d in c.get("details") or []:
+                L.append(f"  - {d}")
+
+    co = s.get("checkout") or []
+    if co:
+        L.append("\n## Checkout de reparación (pasos guiados; resultados reportados por el usuario)")
+        for f in co:
+            head = f"- {f.get('fault', '')} — {f.get('status', '')}"
+            if not f.get("present", True):
+                head += " (no apareció en el último escaneo)"
+            L.append(head + f"; guía: {f.get('guide', '')}")
+            if f.get("blocked_by"):
+                L.append("  - Primero resuelve: " + ", ".join(f["blocked_by"]))
+            for e in f.get("evidence") or []:
+                L.append(f"  - Evidencia: {e}")
+            for st in f.get("steps_done") or []:
+                L.append(f"  - Paso {st['n']} ({st['level']}) {st['title']}: {st['result']}"
+                         + (f". Notas: {st['notes']}" if st.get("notes") else ""))
+            if f.get("next_step"):
+                L.append(f"  - Siguiente paso: {f['next_step']}")
+            if f.get("reopened"):
+                L.append(f"  - Reabierta {f['reopened']} vez/veces (la falla regresó)")
 
     if previous:
         L.append(f"\n## Escaneo anterior del mismo vehículo ({previous.get('datetime', '')})")

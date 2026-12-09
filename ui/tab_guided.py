@@ -68,6 +68,7 @@ class GuidedTab(QWidget):
         self.stack.addWidget(self._build_analysis())
         self.checkout = CheckoutPanel(app)
         self.stack.addWidget(self.checkout)
+        self.checkout.ai_explainer = self.explain_step
         self.stack.addWidget(self._build_engine())
         self.stack.addWidget(self._build_battery())
         self.ai = AiPanel(app)
@@ -103,6 +104,14 @@ class GuidedTab(QWidget):
         self.list_analysis = FindingList("Todavía no hay análisis. Haz un Escaneo completo en Resumen.")
         lay.addWidget(self.list_analysis, 1)
         return w
+
+    def explain_step(self, fid, i):
+        """'Explicar este paso con IA' desde Reparación paso a paso."""
+        q = self.checkout.checkout.step_question(fid, i)
+        if q:
+            self.checkout.publish()
+            self.open_ai()
+            self.ai.explain_step(q)
 
     def open_ai(self):
         self.app.show_page(self)
