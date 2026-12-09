@@ -6,9 +6,12 @@ Transportes de comunicación con el adaptador ELM327.
 - SimTransport: simulador interno para probar la app sin vehículo.
 """
 
+import logging
 import socket
 import threading
 import time
+
+log = logging.getLogger(__name__)
 
 
 class TransportError(Exception):
@@ -66,8 +69,8 @@ class SerialTransport(BaseTransport):
         if self._ser is not None:
             try:
                 self._ser.close()
-            except Exception:
-                pass
+            except OSError:  # serial.SerialException hereda de OSError
+                log.debug("Error al cerrar el puerto %s", self.port, exc_info=True)
             self._ser = None
 
     def write(self, data: bytes):
@@ -84,7 +87,7 @@ class SerialTransport(BaseTransport):
             raise TransportError("Puerto cerrado")
         try:
             waiting = self._ser.in_waiting
-            return self._ser.read(max(1, min(size, waiting if waiting else 1)))
+            return self._ser.read(max(1, min(size, waiting or 1)))
         except Exception as exc:
             raise TransportError(f"Error leyendo: {exc}") from exc
 
@@ -92,8 +95,8 @@ class SerialTransport(BaseTransport):
         if self._ser is not None:
             try:
                 self._ser.reset_input_buffer()
-            except Exception:
-                pass
+            except OSError:
+                log.debug("No se pudo vaciar el búfer de %s", self.port, exc_info=True)
 
     @property
     def is_open(self) -> bool:
@@ -119,8 +122,8 @@ class TcpTransport(BaseTransport):
         if self._sock is not None:
             try:
                 self._sock.close()
-            except Exception:
-                pass
+            except OSError:
+                log.debug("Error al cerrar el socket %s:%s", self.host, self.port, exc_info=True)
             self._sock = None
 
     def write(self, data: bytes):
@@ -139,7 +142,7 @@ class TcpTransport(BaseTransport):
             if data == b"":
                 raise TransportError("Conexión cerrada por el adaptador")
             return data
-        except socket.timeout:
+        except TimeoutError:
             return b""
         except TransportError:
             raise
@@ -154,7 +157,7 @@ class TcpTransport(BaseTransport):
             while True:
                 if not self._sock.recv(1024):
                     break
-        except Exception:
+        except OSError:  # BlockingIOError = búfer vacío (lo normal)
             pass
         finally:
             self._sock.settimeout(0.05)

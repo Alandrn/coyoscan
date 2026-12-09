@@ -122,7 +122,7 @@ PRESETS = {
     "Barrido completo 11 bits (700-7F7, resp +8)": _rng(0x700, 0x7F7, 8, "ECU"),
     "Barrido completo 11 bits (700-7FF, resp +0x6A VAG)": _rng(0x700, 0x795, 0x6A, "ECU"),
     "Barrido completo 29 bits (18DAxxF1)": [
-        (f"18DA{i:02X}F1", f"18DAF1{i:02X}", "ECU") for i in range(0x00, 0x100) if i != 0xF1
+        (f"18DA{i:02X}F1", f"18DAF1{i:02X}", "ECU") for i in range(0x100) if i != 0xF1
     ],
 }
 

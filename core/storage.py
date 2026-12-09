@@ -4,10 +4,13 @@ Persistencia: historial de vehículos / sesiones (SQLite) y registro CSV de dato
 
 import csv
 import json
+import logging
 import os
 import sqlite3
 import time
 from datetime import datetime
+
+log = logging.getLogger(__name__)
 
 
 def app_data_dir():
@@ -125,7 +128,8 @@ class CsvLogger:
 
         self.path = path
         self.pids = list(pids)
-        self.fh = open(path, "w", newline="", encoding="utf-8")
+        # El archivo queda abierto mientras dura la grabación; lo cierra close().
+        self.fh = open(path, "w", newline="", encoding="utf-8")  # noqa: SIM115
         self.writer = csv.writer(self.fh)
         header = ["timestamp", "t_seg"]
         for p in self.pids:
@@ -154,5 +158,5 @@ class CsvLogger:
         try:
             self.fh.flush()
             self.fh.close()
-        except Exception:
-            pass
+        except OSError:
+            log.warning("No se pudo cerrar el CSV %s", self.path, exc_info=True)

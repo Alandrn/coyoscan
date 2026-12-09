@@ -24,8 +24,8 @@ from core.battery_test import BatteryTester
 from core.elm327 import ELMError
 from core.insights import ENGINE_TEST_PIDS, analyze_engine_test, analyze_session
 from ui import theme
-from ui.tab_ai import AiPanel
 from ui.common import FindingList, Segmented, StatCard, hint_label
+from ui.tab_ai import AiPanel
 
 TONE_COLOR = {bt.OK: theme.SUCCESS, bt.WARN: theme.WARNING, bt.BAD: theme.DANGER, None: theme.MUTED}
 

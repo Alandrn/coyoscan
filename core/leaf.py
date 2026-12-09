@@ -33,7 +33,7 @@ def _s32(d, i):
     return v - (1 << 32) if v & 0x80000000 else v
 
 
-def parse_group1(payload: bytes, pack_kwh: int = None) -> dict:
+def parse_group1(payload: bytes, pack_kwh: int | None = None) -> dict:
     """payload = respuesta completa (61 01 ...)."""
     if len(payload) < 38 or payload[0] != 0x61 or payload[1] != 0x01:
         raise ValueError("Respuesta del grupo 1 incompleta")
@@ -111,11 +111,11 @@ def interpret(res: dict) -> list:
         elif spread <= 50:
             out.append(("ok", f"Celdas balanceadas (diferencia {spread:.0f} mV)."))
         elif spread <= 100:
-            out.append(("warn", f"Desbalance moderado entre celdas ({spread:.0f} mV). La más baja es la n.º {weak}. "
-                                "Cargar al 100 % de vez en cuando ayuda a balancear."))
+            out.append(("warn", (f"Desbalance moderado entre celdas ({spread:.0f} mV). La más baja es la n.º {weak}. "
+                                 "Cargar al 100 % de vez en cuando ayuda a balancear.")))
         else:
-            out.append(("bad", f"Desbalance alto ({spread:.0f} mV): la celda n.º {weak} está débil. "
-                               "Conviene revisarlo en un taller especializado en baterías."))
+            out.append(("bad", (f"Desbalance alto ({spread:.0f} mV): la celda n.º {weak} está débil. "
+                                "Conviene revisarlo en un taller especializado en baterías.")))
     temps = res.get("temps") or []
     if temps:
         t = max(temps)

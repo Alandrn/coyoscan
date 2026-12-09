@@ -1,0 +1,21 @@
+# Análisis estático: `ruff check .`  (seguridad aparte: `bandit -r core ui main.py tools`)
+target-version = "py314"
+line-length = 120
+extend-exclude = ["build", "dist", ".venv"]
+
+[lint]
+select = [
+    "E4", "E7", "E9", "F",   # errores básicos
+    "I",                     # orden de imports
+    "UP",                    # sintaxis moderna de Python
+    "BLE",                   # except genérico
+    "S110",                  # try/except/pass
+    "SIM", "PIE", "ISC", "FURB", "RUF",
+]
+
+# Reglas de estilo que no se aplican aquí:
+# RUF001 (guiones tipográficos en textos en español), RUF005, SIM102, SIM108, SIM110 (preferencias de estilo).
+ignore = ["RUF001", "RUF005", "SIM102", "SIM108", "SIM110"]
+
+[lint.per-file-ignores]
+"tests/*" = ["BLE", "S110"]

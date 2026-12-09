@@ -9,12 +9,12 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from core.dtc import decode_dtc, describe, parse_obd_dtcs, parse_uds_dtcs  # noqa: E402
-from core.elm327 import ELM327  # noqa: E402
-from core.parser import parse_response, protocol_kind  # noqa: E402
-from core.scanner import OBDScanner, decode_readiness  # noqa: E402
-from core.transport import SimTransport  # noqa: E402
-from core.uds import PRESETS, ModuleScanner  # noqa: E402
+from core.dtc import decode_dtc, describe, parse_obd_dtcs, parse_uds_dtcs
+from core.elm327 import ELM327
+from core.parser import parse_response, protocol_kind
+from core.scanner import OBDScanner, decode_readiness
+from core.transport import SimTransport
+from core.uds import PRESETS, ModuleScanner
 
 
 class ParserTests(unittest.TestCase):
@@ -170,7 +170,7 @@ class CompareTests(unittest.TestCase):
         }
 
     def test_compare(self):
-        from core.compare import comparison_html, comparison_summary, compare_sessions
+        from core.compare import compare_sessions, comparison_html, comparison_summary
 
         old = self._session(
             "2026-11-01T10:00:00", [("P0301", "Almacenado"), ("P0171", "Pendiente")], True,

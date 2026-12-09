@@ -10,12 +10,12 @@ from datetime import date
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from core import battery_test as bt  # noqa: E402
-from core.elm327 import ELM327  # noqa: E402
-from core.insights import ALTA, MEDIA, OKS, analyze_engine_test, analyze_session, explain_dtc  # noqa: E402
-from core.leaf import LeafBattery, capacity_bars, parse_group1  # noqa: E402
-from core.transport import SimTransport  # noqa: E402
-from core.vehicles import PACKAGES, identify, model_year  # noqa: E402
+from core import battery_test as bt
+from core.elm327 import ELM327
+from core.insights import ALTA, MEDIA, OKS, analyze_engine_test, analyze_session, explain_dtc
+from core.leaf import LeafBattery, capacity_bars, parse_group1
+from core.transport import SimTransport
+from core.vehicles import PACKAGES, identify, model_year
 
 TODAY = date(2026, 11, 10)
 

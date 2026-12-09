@@ -6,8 +6,8 @@ Cada PID tiene:
 - decode(data) -> (valor_numérico | None, texto)
 """
 
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Callable, Optional
 
 
 @dataclass
@@ -15,7 +15,7 @@ class PidDef:
     pid: int
     name: str
     unit: str
-    length: Optional[int]
+    length: int | None
     decode: Callable
     min: float = 0
     max: float = 100
@@ -173,7 +173,7 @@ def monitor_status(d):
 def freeze_dtc(d):
     from core.dtc import decode_dtc
     code = decode_dtc(d[0], d[1])
-    return None, code if code else "Ninguno"
+    return None, code or "Ninguno"
 
 
 def max_values(d):

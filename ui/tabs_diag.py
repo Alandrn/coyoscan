@@ -4,7 +4,7 @@ Pestañas de diagnóstico: Resumen, Códigos de falla, Readiness, Freeze frame y
 
 from urllib.parse import quote_plus
 
-from PySide6.QtCore import QUrl
+from PySide6.QtCore import Qt, QUrl
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
     QCheckBox,
@@ -17,7 +17,6 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-from PySide6.QtCore import Qt
 
 from ui import theme
 from ui.common import AMBER, GRAY, GREEN, RED, StatCard, fill_table, hint_label, item, make_table

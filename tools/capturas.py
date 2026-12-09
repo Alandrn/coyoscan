@@ -19,9 +19,10 @@ os.environ["APPDATA"] = _tmp  # historial temporal
 sys.path.insert(0, PROJ)
 os.chdir(PROJ)
 
-import main as m  # noqa: E402
 from PySide6.QtCore import QTimer  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
+
+import main as m  # noqa: E402
 
 app = QApplication(sys.argv)
 m.apply_theme(app)

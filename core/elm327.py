@@ -2,6 +2,7 @@
 Controlador del adaptador ELM327 (Veepeak VP11 y compatibles).
 """
 
+import logging
 import threading
 import time
 
@@ -13,6 +14,8 @@ from core.parser import (
     protocol_kind,
 )
 from core.transport import TransportError
+
+log = logging.getLogger(__name__)
 
 
 class ELMError(Exception):
@@ -39,7 +42,7 @@ class ELM327:
         self._current_priority = None
 
     # ------------------------------------------------------------------ bajo nivel
-    def send_raw(self, cmd: str, timeout: float = None) -> str:
+    def send_raw(self, cmd: str, timeout: float | None = None) -> str:
         """Envía un comando y devuelve el texto crudo hasta el prompt '>'."""
         timeout = self.default_timeout if timeout is None else timeout
         with self.lock:
@@ -77,16 +80,16 @@ class ELM327:
                 lines = lines[1:]
             return "\r".join(lines)
 
-    def at(self, cmd: str, timeout: float = None) -> str:
+    def at(self, cmd: str, timeout: float | None = None) -> str:
         raw = self.send_raw(cmd, timeout)
         lines = clean_lines(raw)
         return " ".join(lines).strip()
 
-    def at_ok(self, cmd: str, timeout: float = None) -> bool:
+    def at_ok(self, cmd: str, timeout: float | None = None) -> bool:
         resp = self.at(cmd, timeout)
         return "OK" in resp.upper()
 
-    def query(self, cmd: str, timeout: float = None) -> ParseResult:
+    def query(self, cmd: str, timeout: float | None = None) -> ParseResult:
         raw = self.send_raw(cmd.replace(" ", ""), timeout)
         return parse_response(raw, self.kind)
 
@@ -193,8 +196,8 @@ class ELM327:
                 if self.transport.is_open:
                     try:
                         self.transport.write(b"ATPC\r")
-                    except Exception:
-                        pass
+                    except (TransportError, OSError):
+                        log.debug("No se pudo enviar ATPC al desconectar", exc_info=True)
                     self.transport.close()
             finally:
                 self.connected = False
@@ -219,7 +222,7 @@ class ELM327:
     def set_adaptive_timing(self, mode: int = 1):
         self.at(f"ATAT{mode}")
 
-    def set_can_target(self, tx: str, rx: str = None):
+    def set_can_target(self, tx: str, rx: str | None = None):
         """Configura encabezado de petición física y filtro de respuesta.
 
         11 bits: tx='7E0', rx='7E8'

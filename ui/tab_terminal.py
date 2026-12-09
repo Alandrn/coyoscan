@@ -2,7 +2,7 @@
 Terminal ELM327: comandos AT y peticiones OBD/UDS en crudo.
 """
 
-from PySide6.QtGui import QFont, QTextCursor
+from PySide6.QtGui import QTextCursor
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,

@@ -12,7 +12,7 @@ from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from core import ai  # noqa: E402
+from core import ai
 
 SESSION = {
     "vin": "1N4AZ0CP5GC300000",
@@ -51,7 +51,8 @@ class KeyStorageTests(unittest.TestCase):
     def test_roundtrip(self):
         with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, {"APPDATA": d, "ANTHROPIC_API_KEY": ""}):
             ai.save_api_key("sk-ant-api03-PRUEBA-1234567890")
-            raw = open(os.path.join(d, "OBDScanner", "ia_clave.bin"), "rb").read()
+            with open(os.path.join(d, "OBDScanner", "ia_clave.bin"), "rb") as fh:
+                raw = fh.read()
             self.assertNotIn(b"PRUEBA", raw)          # no queda en texto plano
             self.assertEqual(ai.load_api_key(), "sk-ant-api03-PRUEBA-1234567890")
             ai.save_api_key("")

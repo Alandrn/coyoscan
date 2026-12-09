@@ -109,7 +109,7 @@ def _fmt(v, nd=1):
     return str(v)
 
 
-def build_context(s: dict, previous: dict = None) -> str:
+def build_context(s: dict, previous: dict | None = None) -> str:
     """Texto con todo lo que leyó el escáner. Se omite el VIN completo (privacidad)."""
     L = []
     veh = s.get("vehicle") or {}
@@ -228,7 +228,7 @@ def friendly_error(exc) -> str:
 
 
 class AiConversation:
-    def __init__(self, api_key: str, session: dict, previous: dict = None):
+    def __init__(self, api_key: str, session: dict, previous: dict | None = None):
         import anthropic
 
         self.client = anthropic.Anthropic(api_key=api_key, max_retries=2)
@@ -238,7 +238,7 @@ class AiConversation:
         self.cost_usd = 0.0
         self.stop_requested = False
 
-    def ask(self, question: str = None, on_text=None) -> str:
+    def ask(self, question: str | None = None, on_text=None) -> str:
         """Envía la primera explicación (question=None) o una pregunta de seguimiento. Bloquea; usar en un hilo."""
         if not self.messages:
             content = self.context + "\n\nExplícame qué tiene mi auto según estos datos."

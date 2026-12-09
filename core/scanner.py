@@ -2,6 +2,7 @@
 Operaciones de diagnóstico OBD-II de alto nivel.
 """
 
+import logging
 from dataclasses import dataclass, field
 
 from core.dtc import Dtc, parse_obd_dtcs
@@ -9,6 +10,8 @@ from core.elm327 import ELMError
 from core.mode06 import parse_mode06
 from core.parser import ecu_sort_key
 from core.pids import PIDS, SUPPORT_PIDS, decode_supported, get_pid
+
+log = logging.getLogger(__name__)
 
 ECU_NAMES = {
     "7E8": "Motor (ECM)", "7E9": "Transmisión (TCM)", "7EA": "ECU 3 (7EA)", "7EB": "ECU 4 (7EB)",
@@ -161,6 +164,8 @@ class OBDScanner:
             value, text = pdef.decode(bytes(data[: pdef.length] if pdef.length else data))
             return (value, text, ecu)
         except Exception:
+            # Un dato raro de un auto no debe tumbar la lectura: se muestra en hexadecimal y queda en el registro.
+            log.warning("No se pudo decodificar PID %02X de %s: %s", pid, ecu, bytes(data).hex(" "), exc_info=True)
             return (None, " ".join(f"{b:02X}" for b in data), ecu)
 
     def _parse_multi(self, res):
@@ -247,7 +252,7 @@ class OBDScanner:
             for m in self._positive_messages(res, 0x02):
                 if len(m.data) >= 4 and m.data[1] == pid:
                     pdef = get_pid(pid)
-                    value, text, ecu = self._decode(pid, m.data[3:], m.ecu)
+                    _value, text, ecu = self._decode(pid, m.data[3:], m.ecu)
                     rows.append((pid, pdef.name, text, pdef.unit, ecu_name(ecu)))
                     break
         return trigger, rows

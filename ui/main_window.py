@@ -2,6 +2,7 @@
 Ventana principal del escáner OBD-II.
 """
 
+import logging
 import os
 from datetime import datetime
 
@@ -28,12 +29,12 @@ from PySide6.QtWidgets import (
 )
 
 from core.dtc import load_extra_db
-from core.elm327 import ELM327
+from core.elm327 import ELM327, ELMError
 from core.parser import PROTOCOL_NAMES
 from core.report import build_report_html
 from core.scanner import OBDScanner
 from core.storage import History, app_data_dir
-from core.transport import SerialTransport, SimTransport, TcpTransport, list_serial_ports
+from core.transport import SerialTransport, SimTransport, TcpTransport, TransportError, list_serial_ports
 from ui import theme
 from ui.tab_dashboard import DashboardTab
 from ui.tab_guided import GuidedTab
@@ -44,6 +45,8 @@ from ui.tab_terminal import TerminalTab
 from ui.tab_vehicle import VehicleTab
 from ui.tabs_diag import DtcTab, FreezeTab, Mode06Tab, ReadinessTab, SummaryTab
 from ui.worker import Worker
+
+log = logging.getLogger(__name__)
 
 APP_TITLE = "CoyoScan"
 
@@ -462,8 +465,8 @@ class MainWindow(QMainWindow):
         def err(msg):
             try:
                 elm.disconnect()
-            except Exception:
-                pass
+            except (ELMError, TransportError, OSError):
+                log.debug("Error al desconectar tras fallo de conexión", exc_info=True)
             self._set_connected_ui(False)
             self.set_status("Error de conexión")
             QMessageBox.critical(
@@ -499,8 +502,8 @@ class MainWindow(QMainWindow):
         if self.elm:
             try:
                 self.elm.disconnect()
-            except Exception:
-                pass
+            except (ELMError, TransportError, OSError):
+                log.debug("Error al desconectar tras perder la conexión", exc_info=True)
         self._set_connected_ui(False)
         QMessageBox.warning(self, "Conexión perdida", f"Se perdió la comunicación con el adaptador:\n{msg}")
 

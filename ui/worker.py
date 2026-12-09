@@ -3,14 +3,16 @@ Hilo de comunicación: todas las operaciones con el ELM327 se ejecutan aquí par
 bloquear la interfaz. La UI envía trabajos (funciones) y recibe resultados por señales.
 """
 
+import logging
 import queue
 import threading
 import time
-import traceback
 
 from PySide6.QtCore import QObject, Signal
 
 from core.elm327 import ELMError
+
+log = logging.getLogger(__name__)
 
 
 class Worker(QObject):
@@ -89,8 +91,8 @@ class Worker(QObject):
                     self.job_done.emit(job_id, None, str(exc))
                     if "conectado" in str(exc) or "Puerto" in str(exc) or "Sin respuesta del adaptador" in str(exc):
                         self.connection_lost.emit(str(exc))
-                except Exception as exc:
-                    traceback.print_exc()
+                except Exception as exc:  # el hilo del ELM nunca debe morir por un trabajo
+                    log.exception("Error en trabajo del worker")
                     self.job_done.emit(job_id, None, f"{type(exc).__name__}: {exc}")
                 finally:
                     self.busy = False
@@ -109,6 +111,6 @@ class Worker(QObject):
                     self.set_live([])
                     self.connection_lost.emit(str(exc))
                 except Exception as exc:
-                    traceback.print_exc()
+                    log.exception("Error en datos en vivo")
                     self.progress.emit(f"Error en datos en vivo: {exc}")
                     time.sleep(0.5)

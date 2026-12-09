@@ -14,12 +14,16 @@ ir directo a la tarea que se pida** (normalmente, problemas encontrados al proba
 .venv\Scripts\python -m unittest discover -s tests :: 36 tests (núcleo, comparativa, historial, entrega 1, IA)
 .venv\Scripts\python tools\capturas.py <carpeta>   :: PNG de cada página con el simulador (historial temporal)
 build_exe.bat                                       :: genera dist\CoyoScan\CoyoScan.exe (PyInstaller)
+.venv\Scripts\python -m ruff check .               :: análisis estático (requirements-dev.txt), debe dar 0
+.venv\Scripts\python -m bandit -r core ui main.py tools -q   :: seguridad, debe dar 0
 ```
 
 - El entorno virtual `.venv` ya tiene las dependencias + pyinstaller + pillow.
 - En el escritorio hay un acceso directo `CoyoScan.lnk` → `dist\CoyoScan\CoyoScan.exe`. **Tras cambiar código,
   recompilar con el comando de `build_exe.bat`** para que el acceso directo use la versión nueva
   (cerrar antes la app si está abierta: el exe bloquea la carpeta `dist`).
+- Errores internos: `%APPDATA%\OBDScanner\coyoscan.log` (`core/logs.py`, se configura en `main()`). Cada módulo usa
+  `log = logging.getLogger(__name__)`; no usar `except Exception: pass` sin registrar.
 - Para revisar la UI, usar `tools/capturas.py` y leer los PNG, en vez de pedir capturas al usuario.
 - Nunca correr pruebas que guarden en el historial real (`%APPDATA%\OBDScanner\historial.db`): usar APPDATA temporal
   como hace `tools/capturas.py`.

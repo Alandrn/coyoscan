@@ -104,7 +104,7 @@ class Mode06Result:
     raw_max: int
 
     def _scale(self, raw):
-        signed, scale, unit, offset = UAS.get(self.uas, (False, 1, "", 0))
+        signed, scale, _unit, offset = UAS.get(self.uas, (False, 1, "", 0))
         if signed and raw & 0x8000:
             raw -= 0x10000
         return raw * scale + offset

@@ -25,7 +25,7 @@ UDS_STATUS_BITS = [
 _extra_loaded = False
 
 
-def load_extra_db(path: str = None):
+def load_extra_db(path: str | None = None):
     """Carga descripciones adicionales desde dtc_extra.csv (CODIGO;Descripción)."""
     global _extra_loaded
     if path is None:
@@ -35,7 +35,7 @@ def load_extra_db(path: str = None):
         _extra_loaded = True
         return 0
     count = 0
-    with open(path, "r", encoding="utf-8-sig", newline="") as fh:
+    with open(path, encoding="utf-8-sig", newline="") as fh:
         sample = fh.read(2048)
         fh.seek(0)
         delim = ";" if sample.count(";") >= sample.count(",") else ","
@@ -68,7 +68,7 @@ def describe(code: str) -> str:
         return DTC_DB[code]
     if len(code) == 5:
         letter, d1 = code[0], code[1]
-        if d1 in ("1",) or (letter == "P" and d1 == "3" and code[2] in "0123456789" and int(code[2]) < 4):
+        if d1 == "1" or (letter == "P" and d1 == "3" and code[2] in "0123456789" and int(code[2]) < 4):
             return f"Código específico del fabricante ({SYSTEM_NAMES.get(letter, '')})"
         if d1 in ("2", "3") and letter in "BCU":
             return f"Código específico del fabricante ({SYSTEM_NAMES.get(letter, '')})"

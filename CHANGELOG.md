@@ -9,6 +9,18 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y
 
 ## [Sin publicar]
 
+### Agregado
+- Registro de errores en `%APPDATA%\OBDScanner\coyoscan.log` (rota a 1 MB, 3 copias). Antes, en el `.exe`
+  los errores internos se perdían porque no hay consola; ahora sirven para diagnosticar fallas con el auto real.
+- Configuración de análisis estático (`ruff.toml`) y `requirements-dev.txt` con Ruff y Bandit.
+
+### Corregido
+- Los `except Exception: pass` que ocultaban errores ahora atrapan la excepción concreta
+  (`OSError`, `TransportError`, `ELMError`…) y la anotan en el registro.
+- Los PID que no se pueden decodificar quedan en el registro con sus bytes crudos.
+- Anotaciones de tipo (`X | None`), imports sin uso o desordenados y otros avisos de Ruff (de 64 a 0).
+- Bandit: 0 avisos (los 2 de `random` en el simulador eran falsos positivos y quedaron marcados).
+
 ## [1.0.0] - 2026-12-09
 
 Primera versión en GitHub.

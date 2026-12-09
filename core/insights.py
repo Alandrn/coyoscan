@@ -9,6 +9,7 @@ Gravedad: "alta" (atender pronto / no forzar el auto), "media", "baja", "ok" (to
 """
 
 from dataclasses import asdict, dataclass, field
+from itertools import pairwise
 from statistics import mean, pstdev
 
 ALTA, MEDIA, BAJA, OKS = "alta", "media", "baja", "ok"
@@ -321,7 +322,7 @@ def _vals(samples, pid):
 
 def _crossings(vals, thr=0.45):
     n = 0
-    for a, b in zip(vals, vals[1:]):
+    for a, b in pairwise(vals):
         if (a - thr) * (b - thr) < 0:
             n += 1
     return n

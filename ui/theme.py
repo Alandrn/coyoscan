@@ -2,6 +2,7 @@
 Tema visual de CoyoScan: paleta, hoja de estilos (QSS), iconos y utilidades de ventana.
 """
 
+import logging
 import os
 import sys
 
@@ -288,5 +289,5 @@ def dark_title_bar(widget):
         # Color del borde/caption en Windows 11 (DWMWA_CAPTION_COLOR = 35), formato 0x00BBGGRR
         caption = ctypes.c_int(0x0013100F)
         ctypes.windll.dwmapi.DwmSetWindowAttribute(hwnd, 35, ctypes.byref(caption), ctypes.sizeof(caption))
-    except Exception:
-        pass
+    except (AttributeError, OSError, ValueError):  # Windows sin DWM o versión antigua
+        logging.getLogger(__name__).debug("No se pudo oscurecer la barra de título", exc_info=True)

@@ -92,7 +92,7 @@ class ParseResult:
                 seen.append(m.ecu)
         return seen
 
-    def first_payload(self, service_response: int = None):
+    def first_payload(self, service_response: int | None = None):
         """Primer payload (opcionalmente filtrado por byte de respuesta de servicio)."""
         for m in sorted(self.messages, key=lambda x: ecu_sort_key(x.ecu)):
             if service_response is None or (m.data and m.data[0] == service_response):

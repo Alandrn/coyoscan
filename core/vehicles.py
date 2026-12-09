@@ -206,7 +206,7 @@ def valid_vin(vin: str) -> bool:
     return len(vin) == 17 and vin.isalnum() and not any(c in vin for c in "IOQ")
 
 
-def model_year(vin: str, today: date = None):
+def model_year(vin: str, today: date | None = None):
     """Año modelo (carácter 10). Resuelve el ciclo de 30 años eligiendo el año más reciente posible."""
     if not valid_vin(vin):
         return None
@@ -224,7 +224,7 @@ def model_year(vin: str, today: date = None):
     return max(candidates)
 
 
-def identify(vin: str, today: date = None) -> VehicleId:
+def identify(vin: str, today: date | None = None) -> VehicleId:
     vin = (vin or "").strip().upper()
     vid = VehicleId(vin=vin)
     if not valid_vin(vin):

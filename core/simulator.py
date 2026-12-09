@@ -11,7 +11,7 @@ Permite probar toda la app sin coche. Emula:
 """
 
 import math
-import random
+import random  # solo para ruido de datos simulados (no criptografía)
 import time
 
 VIN = "1SIMOBD2TEST00001"
@@ -20,7 +20,7 @@ VIN = "1SIMOBD2TEST00001"
 def dtc_to_bytes(code: str):
     letter = {"P": 0, "C": 1, "B": 2, "U": 3}[code[0]]
     d1 = int(code[1])
-    rest = int(code[2:], 16)
+    rest = int(code[2:], 16)  # noqa: FURB166 (no es prefijo 0x: son los 3 dígitos del código)
     return [(letter << 6) | (d1 << 4) | (rest >> 8), rest & 0xFF]
 
 
@@ -174,7 +174,7 @@ class SimulatedELM327:
 
     def _pid_value(self, pid):
         t = self._t()
-        rpm = 800 + 1700 * (0.5 + 0.5 * math.sin(t / 3.0)) + random.uniform(-20, 20)
+        rpm = 800 + 1700 * (0.5 + 0.5 * math.sin(t / 3.0)) + random.uniform(-20, 20)  # nosec B311
         speed = max(0, 60 + 40 * math.sin(t / 7.0))
         coolant = min(92, 30 + t * 2)
         load = 20 + 40 * (0.5 + 0.5 * math.sin(t / 3.0))
@@ -203,7 +203,7 @@ class SimulatedELM327:
         if pid == 0x0E:
             return [int((10 + 5 * math.sin(t)) * 2 + 128)]
         if pid == 0x0F:
-            return [int(28 + 40)]
+            return [28 + 40]
         if pid == 0x10:
             v = int(maf * 100)
             return [(v >> 8) & 0xFF, v & 0xFF]
@@ -247,7 +247,7 @@ class SimulatedELM327:
         if pid == 0x45:
             return [int(tps * 0.8 * 255 / 100)]
         if pid == 0x46:
-            return [int(31 + 40)]
+            return [31 + 40]
         if pid == 0x47:
             return [int(tps * 255 / 100)]
         if pid in (0x49, 0x4A):
@@ -357,7 +357,7 @@ class SimulatedELM327:
         if c in ("H0", "H1"):
             self.headers = c == "H1"
             return ok
-        if c.startswith("SP") or c.startswith("TP"):
+        if c.startswith(("SP", "TP")):
             p = c[2:].replace("A", "") or "0"
             self.protocol = p
             self.protocol_found = p == "6"
@@ -367,7 +367,7 @@ class SimulatedELM327:
         if c == "DP":
             return ["AUTO, ISO 15765-4 (CAN 11/500)" if self.protocol == "0" else "ISO 15765-4 (CAN 11/500)"]
         if c == "RV":
-            return [f"{14.0 + random.uniform(-0.2, 0.2):.1f}V"]
+            return [f"{14.0 + random.uniform(-0.2, 0.2):.1f}V"]  # nosec B311
         if c.startswith("SH"):
             self.header = c[2:]
             return ok
